@@ -3,7 +3,8 @@
 [![CI](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/codeql.yml/badge.svg)](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ks-rdz-07/electron-mcp/badge)](https://scorecard.dev/viewer/?uri=github.com/ks-rdz-07/electron-mcp)
-[![Latest tag](https://img.shields.io/github/v/tag/ks-rdz-07/electron-mcp?label=version)](https://github.com/ks-rdz-07/electron-mcp/tags)
+[![npm version](https://img.shields.io/npm/v/@ks-rdz-07/electron-mcp?logo=npm)](https://www.npmjs.com/package/@ks-rdz-07/electron-mcp)
+[![npm downloads](https://img.shields.io/npm/dm/@ks-rdz-07/electron-mcp)](https://www.npmjs.com/package/@ks-rdz-07/electron-mcp)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20.11-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Electron](https://img.shields.io/badge/electron-up%20to%2045-47848F?logo=electron&logoColor=white)](https://www.electronjs.org)
@@ -11,9 +12,9 @@
 [![Runtime deps: 0](https://img.shields.io/badge/runtime%20deps-0-brightgreen)](package.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=electron-mcp&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImdpdGh1Yjprcy1yZHotMDcvZWxlY3Ryb24tbWNwI3YxLjAuMCJdfQ==)
-[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=electron-mcp&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22github%3Aks-rdz-07%2Felectron-mcp%23v1.0.0%22%5D%7D)
-[![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_Server-24bfa5?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=electron-mcp&quality=insiders&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22github%3Aks-rdz-07%2Felectron-mcp%23v1.0.0%22%5D%7D)
+[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=electron-mcp&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBrcy1yZHotMDcvZWxlY3Ryb24tbWNwIl19)
+[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=electron-mcp&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40ks-rdz-07%2Felectron-mcp%22%5D%7D)
+[![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_Server-24bfa5?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=electron-mcp&quality=insiders&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40ks-rdz-07%2Felectron-mcp%22%5D%7D)
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server that lets an AI agent run, see, drive and debug Electron apps, and review Electron code for security and upgrade problems.
 
@@ -40,22 +41,30 @@ One stdio server, one binary (`electron-mcp`), bundled into a single file with n
 ## Requirements
 
 - Node.js 20.11 or newer (tested on 20 and 22)
-- git on `PATH` (only for the `npx github:` install, because npm clones the repo)
 - For `start_app`: an Electron binary (see [Electron binary](#electron-binary)). Attaching to an app that is already running needs no Electron install.
 
 ## Install
 
-This package is not on the npm registry. Run it from GitHub.
+Published on npm as [`@ks-rdz-07/electron-mcp`](https://www.npmjs.com/package/@ks-rdz-07/electron-mcp).
 
-**Option 1: npx from GitHub (no clone)**
+**Option 1: npx (no install)**
 
 ```sh
-npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+npx -y @ks-rdz-07/electron-mcp
 ```
 
-Pin a tag (`#v1.0.0`) so the version does not change under you. npx caches the package after the first run.
+npx downloads the package on first run and caches it. To pin a version, use `@ks-rdz-07/electron-mcp@1.0.1`.
 
-**Option 2: local clone, run with plain node**
+**Option 2: global install**
+
+```sh
+npm install -g @ks-rdz-07/electron-mcp
+electron-mcp --version
+```
+
+Then use `electron-mcp` as the command in your client config.
+
+**Option 3: local clone, run with plain node**
 
 ```sh
 git clone https://github.com/ks-rdz-07/electron-mcp.git
@@ -70,8 +79,9 @@ Every client below starts the same command. Pick the form that fits:
 
 | Form | `command` | `args` |
 |---|---|---|
-| npx (macOS / Linux) | `npx` | `["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]` |
-| npx (Windows) | `cmd` | `["/c", "npx", "-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]` |
+| npx (macOS / Linux) | `npx` | `["-y", "@ks-rdz-07/electron-mcp"]` |
+| npx (Windows) | `cmd` | `["/c", "npx", "-y", "@ks-rdz-07/electron-mcp"]` |
+| global install | `electron-mcp` (Windows: `cmd` with `["/c", "electron-mcp"]`) | `[]` |
 | local clone (any OS) | `node` | `["/path/to/electron-mcp/dist/index.js"]` |
 
 > **Windows:** most clients cannot spawn `npx.cmd` directly. Use the `cmd /c` form or the local clone form. The examples below use the macOS / Linux npx form; swap in the Windows row where needed.
@@ -83,7 +93,7 @@ Most JSON-config clients take this block (only the file differs):
   "mcpServers": {
     "electron-mcp": {
       "command": "npx",
-      "args": ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
+      "args": ["-y", "@ks-rdz-07/electron-mcp"]
     }
   }
 }
@@ -93,13 +103,13 @@ Most JSON-config clients take this block (only the file differs):
 <summary><b>Claude Code</b></summary>
 
 ```sh
-claude mcp add -s user electron-mcp -- npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+claude mcp add -s user electron-mcp -- npx -y @ks-rdz-07/electron-mcp
 ```
 
 Windows (PowerShell or `cmd.exe`):
 
 ```powershell
-claude mcp add -s user electron-mcp -- cmd /c npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+claude mcp add -s user electron-mcp -- cmd /c npx -y @ks-rdz-07/electron-mcp
 # or, after cloning to C:\tools\electron-mcp
 claude mcp add -s user electron-mcp -- node C:\tools\electron-mcp\dist\index.js
 ```
@@ -107,7 +117,7 @@ claude mcp add -s user electron-mcp -- node C:\tools\electron-mcp\dist\index.js
 From Git Bash, prefix with `MSYS_NO_PATHCONV=1`, otherwise Git Bash rewrites `/c` to `C:/` and the server will not start:
 
 ```sh
-MSYS_NO_PATHCONV=1 claude mcp add -s user electron-mcp -- cmd /c npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+MSYS_NO_PATHCONV=1 claude mcp add -s user electron-mcp -- cmd /c npx -y @ks-rdz-07/electron-mcp
 ```
 
 Use `-s project` instead of `-s user` to write a shared `.mcp.json` in the repo. Check with `claude mcp list` (it should show `electron-mcp: ... - Connected`).
@@ -139,7 +149,7 @@ Click **Install in Cursor** at the top, or add the `mcpServers` block to `~/.cur
 Click **Install in VS Code** at the top, or run:
 
 ```sh
-code --add-mcp '{"name":"electron-mcp","command":"npx","args":["-y","github:ks-rdz-07/electron-mcp#v1.0.0"]}'
+code --add-mcp '{"name":"electron-mcp","command":"npx","args":["-y","@ks-rdz-07/electron-mcp"]}'
 ```
 
 Or add it to `.vscode/mcp.json` in the workspace (note the `servers` key):
@@ -150,7 +160,7 @@ Or add it to `.vscode/mcp.json` in the workspace (note the `servers` key):
     "electron-mcp": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
+      "args": ["-y", "@ks-rdz-07/electron-mcp"]
     }
   }
 }
@@ -169,7 +179,7 @@ Add the `mcpServers` block to `~/.codeium/windsurf/mcp_config.json`, then press 
 <summary><b>OpenAI Codex CLI</b></summary>
 
 ```sh
-codex mcp add electron-mcp -- npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+codex mcp add electron-mcp -- npx -y @ks-rdz-07/electron-mcp
 ```
 
 Or in `~/.codex/config.toml`:
@@ -177,7 +187,7 @@ Or in `~/.codex/config.toml`:
 ```toml
 [mcp_servers.electron-mcp]
 command = "npx"
-args = ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
+args = ["-y", "@ks-rdz-07/electron-mcp"]
 ```
 
 </details>
@@ -186,7 +196,7 @@ args = ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
 <summary><b>Gemini CLI</b></summary>
 
 ```sh
-gemini mcp add -s user electron-mcp -- npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+gemini mcp add -s user electron-mcp -- npx -y @ks-rdz-07/electron-mcp
 ```
 
 Or add the `mcpServers` block to `~/.gemini/settings.json` (or `.gemini/settings.json` in a project).
@@ -204,7 +214,7 @@ Run `/mcp add` inside `copilot`, or add to `~/.copilot/mcp-config.json`:
     "electron-mcp": {
       "type": "local",
       "command": "npx",
-      "args": ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"],
+      "args": ["-y", "@ks-rdz-07/electron-mcp"],
       "tools": ["*"]
     }
   }
@@ -244,7 +254,7 @@ In `settings.json`:
   "context_servers": {
     "electron-mcp": {
       "command": "npx",
-      "args": ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
+      "args": ["-y", "@ks-rdz-07/electron-mcp"]
     }
   }
 }
@@ -271,7 +281,7 @@ schema: v1
 mcpServers:
   - name: electron-mcp
     command: npx
-    args: ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
+    args: ["-y", "@ks-rdz-07/electron-mcp"]
 ```
 
 </details>
@@ -287,7 +297,7 @@ In `opencode.json` (project) or `~/.config/opencode/opencode.json`:
   "mcp": {
     "electron-mcp": {
       "type": "local",
-      "command": ["npx", "-y", "github:ks-rdz-07/electron-mcp#v1.0.0"],
+      "command": ["npx", "-y", "@ks-rdz-07/electron-mcp"],
       "enabled": true
     }
   }
@@ -300,7 +310,7 @@ In `opencode.json` (project) or `~/.config/opencode/opencode.json`:
 <summary><b>Goose</b></summary>
 
 ```sh
-goose session --with-extension "npx -y github:ks-rdz-07/electron-mcp#v1.0.0"
+goose session --with-extension "npx -y @ks-rdz-07/electron-mcp"
 ```
 
 To keep it, run `goose configure` → Add Extension → Command-line Extension, and enter the same command.
@@ -338,7 +348,7 @@ Program tab → Install → Edit `mcp.json`, and add the `mcpServers` block.
 <details>
 <summary><b>Any other MCP client</b></summary>
 
-It is a standard stdio server: point the client at `npx -y github:ks-rdz-07/electron-mcp#v1.0.0` or `node /path/to/electron-mcp/dist/index.js`. No environment variables are required.
+It is a standard stdio server: point the client at `npx -y @ks-rdz-07/electron-mcp` or `node /path/to/electron-mcp/dist/index.js`. No environment variables are required.
 
 </details>
 

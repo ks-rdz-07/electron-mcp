@@ -7,15 +7,18 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const readme = readFileSync(path.join(root, "README.md"), "utf8");
 const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-const spec = `github:ks-rdz-07/electron-mcp#v${pkg.version}`;
+const spec = pkg.name;
 
 const blocks = (lang) => [...readme.matchAll(new RegExp("```" + lang + "\\n([\\s\\S]*?)```", "g"))].map((m) => m[1]);
 
 describe("README install instructions", () => {
-  it("pins every install to the package version", () => {
-    const pins = [...readme.matchAll(/electron-mcp(?:#|%23)(v[\w.-]+)/g)].map((m) => m[1]);
-    assert.ok(pins.length > 10, `expected many pins, found ${pins.length}`);
-    for (const pin of pins) assert.equal(pin, `v${pkg.version}`, "stale pin: bump README pins on release");
+  it("installs from the npm package name, never from a GitHub spec", () => {
+    assert.ok(readme.split(`npx -y ${spec}`).length > 5, "expected npx installs of the package name");
+    assert.doesNotMatch(readme, /github:ks-rdz-07/, "use the npm package, not github:");
+  });
+
+  it("any pinned version matches package.json", () => {
+    for (const [, v] of readme.matchAll(/electron-mcp@(\d+\.\d+\.\d+)/g)) assert.equal(v, pkg.version, "stale version pin");
   });
 
   it("Cursor install link decodes to the npx command", () => {

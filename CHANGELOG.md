@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-03
+
+### Changed
+
+- Published to npm as `@ks-rdz-07/electron-mcp`. Install with `npx -y @ks-rdz-07/electron-mcp` or `npm install -g @ks-rdz-07/electron-mcp`; the README setup for every client uses it.
+
 ## [1.0.0] - 2026-12-03
 
 First release.
@@ -25,5 +31,6 @@ First release.
 - `resolve_stack` / `triage` read source maps and original sources from disk only when the file at the frame's `file://` path is the script that actually ran, so a page cannot read local files by spoofing a path with `//# sourceURL=`.
 - Tools never write to, or read from, system folders and credential stores (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `.config/gh`, `.git-credentials`, `.npmrc`, `.netrc`, `.pypirc` and others), even with no allowlist set.
 
-[Unreleased]: https://github.com/ks-rdz-07/electron-mcp/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/ks-rdz-07/electron-mcp/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/ks-rdz-07/electron-mcp/releases/tag/v1.0.1
 [1.0.0]: https://github.com/ks-rdz-07/electron-mcp/releases/tag/v1.0.0

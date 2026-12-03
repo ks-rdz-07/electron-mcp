@@ -1,6 +1,6 @@
 {
-  "name": "electron-mcp",
-  "version": "1.0.0",
+  "name": "@ks-rdz-07/electron-mcp",
+  "version": "1.0.1",
   "description": "One MCP server for Electron: drive and debug running apps over CDP, plus Electron security audits, IPC scaffolding, CSP/fuses config, build-error diagnosis and version migration",
   "type": "module",
   "main": "dist/index.js",
@@ -57,5 +57,8 @@
   },
   "engines": {
     "node": ">=20.11.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

@@ -5,7 +5,7 @@ from the open-source works below, and dist/index.js bundles the npm packages
 listed after them. Each notice applies to the code that came from that work.
 
 ===============================================================================
-Source: https://github.com/amafjarkasi/electron-mcp-server (ISC)
+Runtime tools: src/runtime/, test/runtime/, test/fixtures/ (ISC)
 ===============================================================================
 
 ISC License
@@ -25,7 +25,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ===============================================================================
-Source: https://github.com/YawLabs/electron-mcp (MIT)
+Knowledge tools: src/knowledge/ (MIT)
 ===============================================================================
 
 MIT License

@@ -73,10 +73,11 @@ Use short imperative subjects, for example `fix: handle missing clipboard bindin
 ## Releasing (maintainers)
 
 1. Move the `Unreleased` entries in `CHANGELOG.md` under a new `## [X.Y.Z] - YYYY-MM-DD` heading.
-2. Bump `version` in `package.json`, update the `#vX.Y.Z` pins and install links in the README (`test/readme.test.mjs` fails until they match), run `npm run build`, commit.
+2. Bump `version` in `package.json` (and any `@X.Y.Z` pin in the README; `test/readme.test.mjs` fails until they match), run `npm run build`, commit.
 3. Tag `vX.Y.Z` and push the tag. CI runs the full matrix, checks the tag matches `package.json`, and creates the GitHub release with that CHANGELOG section as its notes.
+4. After CI is green, publish to npm from a clean checkout of the tag: `npm publish` (the package is scoped and `publishConfig.access` is `public`).
 
-To roll back, point users at the previous tag; tags are never moved or deleted.
+To roll back, run `npm deprecate @ks-rdz-07/electron-mcp@X.Y.Z "<reason>"` and point users at the previous version; tags are never moved or deleted.
 
 ## License
 
