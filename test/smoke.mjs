@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Usage: node test/combined-smoke.mjs [command args...]   (default: node dist/index.js)
+// Usage: node test/smoke.mjs [command args...]   (default: node dist/index.js)
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -56,7 +56,7 @@ try {
   const init = await request(1, "initialize", {
     protocolVersion: "2025-06-18",
     capabilities: {},
-    clientInfo: { name: "combined-smoke", version: "0" },
+    clientInfo: { name: "smoke", version: "0" },
   });
   check(init.serverInfo.name === "electron-mcp", `initialize: serverInfo ${init.serverInfo.name}@${init.serverInfo.version}`);
   child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
@@ -68,7 +68,7 @@ try {
   check(missingRuntime.length === 0, `runtime family present (${tools.length - KNOWLEDGE_TOOLS.length})${missingRuntime.length ? ` missing ${missingRuntime}` : ""}`);
   const missingKnowledge = KNOWLEDGE_TOOLS.filter((n) => !names.includes(n));
   check(missingKnowledge.length === 0, `knowledge family present (${KNOWLEDGE_TOOLS.length})${missingKnowledge.length ? ` missing ${missingKnowledge}` : ""}`);
-  console.log("combined smoke OK");
+  console.log("smoke OK");
   child.kill();
   process.exit(0);
 } catch (err) {

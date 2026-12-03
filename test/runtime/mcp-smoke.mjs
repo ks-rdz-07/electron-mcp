@@ -1621,7 +1621,7 @@ async function main() {
     await soft("open_deep_link", async () => {
       const link = await client.request("tools/call", {
         name: "open_deep_link",
-        arguments: { processId, url: "electron-debug-mcp://fixture" },
+        arguments: { processId, url: "electron-mcp://fixture" },
       });
       assert(!link.isError, `open_deep_link: ${link.content?.[0]?.text}`);
       const data = parseToolText(link);
@@ -1636,11 +1636,11 @@ async function main() {
         `second-instance had no listener: ${JSON.stringify(delivered)}`,
       );
       assert(
-        data.recorded === "electron-debug-mcp://fixture",
+        data.recorded === "electron-mcp://fixture",
         `app did not record deep link: ${JSON.stringify(data)}`,
       );
       assert(
-        data.renderer === "electron-debug-mcp://fixture",
+        data.renderer === "electron-mcp://fixture",
         `renderer missed deep link: ${JSON.stringify(data)}`,
       );
       pass("open_deep_link");
@@ -1826,10 +1826,10 @@ async function main() {
 
     {
       // 8. Secret Redaction check
-      process.env.SMOKE_API_KEY_SECRET = "sk_live_smoke_secret_99999";
+      process.env.ELECTRON_MCP_SMOKE_API_KEY_SECRET = "sk_live_smoke_secret_99999";
       const typed = await client.request("tools/call", {
         name: "type_text",
-        arguments: { processId, text: "{{secret:SMOKE_API_KEY_SECRET}}" },
+        arguments: { processId, text: "{{secret:ELECTRON_MCP_SMOKE_API_KEY_SECRET}}" },
       });
       assert(!typed.isError, `type_text secret error: ${typed.content?.[0]?.text}`);
       const typedParsed = parseToolText(typed);
@@ -1840,7 +1840,7 @@ async function main() {
         arguments: { processId },
       });
       assert(!logs.content?.[0]?.text.includes("sk_live_smoke_secret_99999"), "secret leaked in logs");
-      delete process.env.SMOKE_API_KEY_SECRET;
+      delete process.env.ELECTRON_MCP_SMOKE_API_KEY_SECRET;
       pass("secret placeholders & redaction");
     }
 

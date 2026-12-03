@@ -1555,17 +1555,17 @@ test("safeDownloadFilename keeps a basename and strips path and odd characters",
 // ===========================================================================
 
 test("resolveSecretPlaceholders resolves from process.env and masks in return", () => {
-  process.env.TEST_API_KEY_SECRET = "sk-live-secret-12345";
+  process.env.ELECTRON_MCP_TEST_API_KEY_SECRET = "sk-live-secret-12345";
   const captured = [];
   const { resolved, masked } = resolveSecretPlaceholders(
-    "Bearer {{secret:TEST_API_KEY_SECRET}}",
+    "Bearer {{secret:ELECTRON_MCP_TEST_API_KEY_SECRET}}",
     (secret) => captured.push(secret)
   );
 
   assert.equal(resolved, "Bearer sk-live-secret-12345");
   assert.equal(masked, "Bearer [REDACTED]");
   assert.deepEqual(captured, ["sk-live-secret-12345"]);
-  delete process.env.TEST_API_KEY_SECRET;
+  delete process.env.ELECTRON_MCP_TEST_API_KEY_SECRET;
 });
 
 test("resolveSecretPlaceholders leaves plain text untouched", () => {
@@ -1578,8 +1578,8 @@ test("resolveSecretPlaceholders leaves plain text untouched", () => {
 
 test("resolveSecretPlaceholders throws if env var is missing", () => {
   assert.throws(
-    () => resolveSecretPlaceholders("token: {{secret:DEFINITELY_NOT_SET_ENV_VAR_9999}}"),
-    /Secret environment variable "DEFINITELY_NOT_SET_ENV_VAR_9999" is not defined/
+    () => resolveSecretPlaceholders("token: {{secret:ELECTRON_MCP_DEFINITELY_NOT_SET_9999}}"),
+    /Secret environment variable "ELECTRON_MCP_DEFINITELY_NOT_SET_9999" is not defined/
   );
 });
 
@@ -1673,8 +1673,8 @@ test("inferIpcSchemas extracts channel statistics and TypeScript declarations", 
 // ===========================================================================
 
 test("interpolateVariables handles types, nested paths, steps, env and secrets", () => {
-  process.env.TEST_SECRET_TOKEN = "secret-pass-999";
-  process.env.TEST_HOST_ENV = "api.internal";
+  process.env.ELECTRON_MCP_TEST_SECRET_TOKEN = "secret-pass-999";
+  process.env.ELECTRON_MCP_TEST_HOST_ENV = "api.internal";
 
   const ctx = {
     vars: {
@@ -1699,8 +1699,8 @@ test("interpolateVariables handles types, nested paths, steps, env and secrets",
     userId: "{{vars.user.id}}",
     isActive: "{{vars.user.active}}",
     proc: "{{steps[0].result.processId}}",
-    secret: "{{secret:TEST_SECRET_TOKEN}}",
-    endpoint: "https://{{env.TEST_HOST_ENV}}/v1/users/{{vars.user.id}}",
+    secret: "{{secret:ELECTRON_MCP_TEST_SECRET_TOKEN}}",
+    endpoint: "https://{{env.ELECTRON_MCP_TEST_HOST_ENV}}/v1/users/{{vars.user.id}}",
   };
 
   const output = interpolateVariables(input, ctx, (s) => capturedSecrets.push(s));
@@ -1711,8 +1711,8 @@ test("interpolateVariables handles types, nested paths, steps, env and secrets",
   assert.equal(output.endpoint, "https://api.internal/v1/users/101");
   assert.deepEqual(capturedSecrets, ["secret-pass-999"]);
 
-  delete process.env.TEST_SECRET_TOKEN;
-  delete process.env.TEST_HOST_ENV;
+  delete process.env.ELECTRON_MCP_TEST_SECRET_TOKEN;
+  delete process.env.ELECTRON_MCP_TEST_HOST_ENV;
 });
 
 test("evaluateCondition evaluates boolean strings, templates, and predicates", () => {

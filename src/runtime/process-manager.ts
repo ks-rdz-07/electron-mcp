@@ -264,13 +264,14 @@ export function assertAppPathAllowed(appPath: string): string {
 }
 
 /**
- * System/sensitive locations that tool output (screenshots, traces) must never
- * be written to, even when no allowlist is configured. Paths are matched via
+ * System/sensitive locations that tools must never write to, or read from
+ * (set_file_input, load_storage_state and run_script files use the same guard),
+ * even when no allowlist is configured. Paths are matched via
  * {@link isPathInside} (resolved prefix, case-insensitive on Windows).
  */
 const OUTPUT_BLOCKED_ROOTS: string[] = (() => {
 	const home = os.homedir();
-	// Credential / secret stores blocked on every platform.
+	// Credential / secret stores (folders and single files) blocked on every platform.
 	const universal = [
 		path.join(home, ".ssh"),
 		path.join(home, ".gnupg"),
@@ -279,6 +280,13 @@ const OUTPUT_BLOCKED_ROOTS: string[] = (() => {
 		path.join(home, ".docker"),
 		path.join(home, ".config", "gcloud"),
 		path.join(home, ".azure"),
+		path.join(home, ".config", "gh"),
+		path.join(home, ".config", "git", "credentials"),
+		path.join(home, ".git-credentials"),
+		path.join(home, ".npmrc"),
+		path.join(home, ".netrc"),
+		path.join(home, "_netrc"),
+		path.join(home, ".pypirc"),
 	];
 	const posix = [
 		"/etc",
@@ -585,6 +593,23 @@ export function pushCapped<T>(arr: T[], item: T, max: number): void {
 }
 
 
+/**
+ * Read an environment variable named in tool arguments ({{secret:X}}, {{env.X}}).
+ * Only ELECTRON_MCP_* names are allowed: tool arguments come from an agent that a
+ * hostile page can steer, and the server inherits the client's credentials.
+ */
+export function readScriptEnv(
+	name: string,
+	env: Record<string, string | undefined> = process.env,
+): string | undefined {
+	if (!name.startsWith("ELECTRON_MCP_")) {
+		throw new Error(
+			`Only ELECTRON_MCP_* environment variables can be read from tool arguments, not "${name}"`,
+		);
+	}
+	return env[name];
+}
+
 export function resolveSecretPlaceholders(
 	text: string,
 	onSecretResolved?: (secret: string) => void,
@@ -594,7 +619,7 @@ export function resolveSecretPlaceholders(
 	}
 	let hasSecret = false;
 	const resolved = text.replace(/\{\{secret:([A-Za-z0-9_]+)\}\}/g, (_match, varName) => {
-		const val = process.env[varName];
+		const val = readScriptEnv(varName);
 		if (val === undefined) {
 			throw new Error(`Secret environment variable "${varName}" is not defined in process.env`);
 		}

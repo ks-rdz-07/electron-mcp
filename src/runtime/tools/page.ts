@@ -1767,7 +1767,7 @@ export function registerPageTools(server: McpServer) {
 		"fill_form",
 		{
 			description:
-				"Fill multiple input fields (text, password, checkboxes, radio buttons, dropdowns) and optionally submit in a single turn. Supports {{secret:VAR}} resolution and accessibility refs.",
+				"Fill multiple input fields (text, password, checkboxes, radio buttons, dropdowns) and optionally submit in a single turn. Supports {{secret:ELECTRON_MCP_*}} resolution and accessibility refs.",
 			params: {
 				processId: z
 					.string()

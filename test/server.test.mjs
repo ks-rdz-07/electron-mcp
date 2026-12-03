@@ -14,12 +14,12 @@ const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 
 const text = (res) => res.content.map((c) => c.text).join("\n");
 
-describe("combined server over stdio", () => {
+describe("server over stdio", () => {
   let client;
   let tools;
 
   before(async () => {
-    client = new Client({ name: "combined-test", version: "0" });
+    client = new Client({ name: "server-test", version: "0" });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [serverPath], stderr: "ignore" }));
     tools = (await client.listTools()).tools;
   });
@@ -28,7 +28,7 @@ describe("combined server over stdio", () => {
     await client?.close();
   });
 
-  it("reports the package version and both instruction sets", () => {
+  it("reports the package version and its instructions", () => {
     assert.equal(client.getServerVersion().name, "electron-mcp");
     assert.equal(client.getServerVersion().version, pkg.version);
     const instructions = client.getInstructions();
@@ -43,7 +43,7 @@ describe("combined server over stdio", () => {
     assert.equal(names.length - knowledgeToolList.length, 111, "runtime tool count");
   });
 
-  it("publishes JSON schemas and annotations for both families", () => {
+  it("publishes JSON schemas and annotations for runtime and knowledge tools", () => {
     for (const name of ["start_app", "electron_audit_security"]) {
       const tool = tools.find((t) => t.name === name);
       assert.equal(tool.inputSchema.type, "object");
@@ -68,7 +68,7 @@ describe("combined server over stdio", () => {
     assert.ok("electronBinary" in report);
   });
 
-  it("run_script can call tools from either family", async () => {
+  it("run_script can call runtime and knowledge tools", async () => {
     const res = await client.callTool({
       name: "run_script",
       arguments: {

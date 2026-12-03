@@ -1,30 +1,53 @@
 # electron-mcp
 
-One [Model Context Protocol](https://modelcontextprotocol.io) server for Electron work. It has two kinds of tools:
+[![CI](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/codeql.yml/badge.svg)](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ks-rdz-07/electron-mcp/badge)](https://scorecard.dev/viewer/?uri=github.com/ks-rdz-07/electron-mcp)
+[![Latest tag](https://img.shields.io/github/v/tag/ks-rdz-07/electron-mcp?label=version)](https://github.com/ks-rdz-07/electron-mcp/tags)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20.11-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![Electron](https://img.shields.io/badge/electron-up%20to%2045-47848F?logo=electron&logoColor=white)](https://www.electronjs.org)
+[![MCP](https://img.shields.io/badge/MCP-stdio%20server-8A2BE2)](https://modelcontextprotocol.io)
+[![Runtime deps: 0](https://img.shields.io/badge/runtime%20deps-0-brightgreen)](package.json)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+
+[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=electron-mcp&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImdpdGh1Yjprcy1yZHotMDcvZWxlY3Ryb24tbWNwI3YxLjAuMCJdfQ==)
+[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=electron-mcp&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22github%3Aks-rdz-07%2Felectron-mcp%23v1.0.0%22%5D%7D)
+[![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_Server-24bfa5?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=electron-mcp&quality=insiders&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22github%3Aks-rdz-07%2Felectron-mcp%23v1.0.0%22%5D%7D)
+
+A [Model Context Protocol](https://modelcontextprotocol.io) server that lets an AI agent run, see, drive and debug Electron apps, and review Electron code for security and upgrade problems.
 
 - **Runtime tools (111):** start or attach to a running Electron app over the Chrome DevTools Protocol, then look at it (screenshot, accessibility snapshot, DOM), drive it (click, type, keys, drag), run JavaScript in the renderer or main process, and read console, network, IPC and performance data.
 - **Knowledge and audit tools (18, `electron_*`):** audit `BrowserWindow` options, preload and IPC code for security problems, scaffold IPC channels and preload bridges, generate CSP and fuses config, diagnose build errors, and produce version migration checklists. These are pure functions over the text you pass in. They never touch an app, a file or the network.
 
-It is one stdio server with one binary, `electron-mcp`, bundled into a single file with no runtime dependencies. Electron itself is optional and is never downloaded at install time.
+One stdio server, one binary (`electron-mcp`), bundled into a single file with no runtime dependencies. Electron itself is optional and is never downloaded at install time.
 
-This project merges two open-source servers. All credit for the original tools goes to their authors:
+## Contents
 
-- [amafjarkasi/electron-mcp-server](https://github.com/amafjarkasi/electron-mcp-server) (npm `electron-debug-mcp`, ISC): the runtime tools.
-- [YawLabs/electron-mcp](https://github.com/YawLabs/electron-mcp) (npm `@yawlabs/electron-mcp`, MIT): the knowledge and audit tools.
-
-See [What changed from upstream](#what-changed-from-upstream) for the fixes made while combining them.
+- [Requirements](#requirements)
+- [Install](#install)
+- [Add to your AI client](#add-to-your-ai-client)
+- [Electron binary](#electron-binary)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [Security notes](#security-notes)
+- [Tools](#tools)
+- [Development](#development)
+- [Contributing](#contributing)
+- [Security policy](#security-policy)
+- [License](#license)
 
 ## Requirements
 
-- Node.js 20.11 or newer (tested on 20, 22 and 26)
+- Node.js 20.11 or newer (tested on 20 and 22)
 - git on `PATH` (only for the `npx github:` install, because npm clones the repo)
 - For `start_app`: an Electron binary (see [Electron binary](#electron-binary)). Attaching to an app that is already running needs no Electron install.
 
 ## Install
 
-This package is not on the npm registry. Install it from GitHub.
+This package is not on the npm registry. Run it from GitHub.
 
-### Option 1: npx from GitHub (no clone)
+**Option 1: npx from GitHub (no clone)**
 
 ```sh
 npx -y github:ks-rdz-07/electron-mcp#v1.0.0
@@ -32,7 +55,7 @@ npx -y github:ks-rdz-07/electron-mcp#v1.0.0
 
 Pin a tag (`#v1.0.0`) so the version does not change under you. npx caches the package after the first run.
 
-### Option 2: local clone, run with plain node
+**Option 2: local clone, run with plain node**
 
 ```sh
 git clone https://github.com/ks-rdz-07/electron-mcp.git
@@ -41,51 +64,283 @@ node electron-mcp/dist/index.js --version
 
 `dist/index.js` is committed and has no dependencies, so `npm install` is not needed just to run it. This form is the most reliable on Windows because it does not go through `npx` or a `.cmd` shim.
 
-## Register with Claude Code
+## Add to your AI client
 
-### Windows
+Every client below starts the same command. Pick the form that fits:
 
-From PowerShell or `cmd.exe`:
+| Form | `command` | `args` |
+|---|---|---|
+| npx (macOS / Linux) | `npx` | `["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]` |
+| npx (Windows) | `cmd` | `["/c", "npx", "-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]` |
+| local clone (any OS) | `node` | `["/path/to/electron-mcp/dist/index.js"]` |
 
-```powershell
-# npx form: Windows cannot spawn npx.cmd directly, so wrap it in cmd /c
-claude mcp add -s user electron-mcp -- cmd /c npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+> **Windows:** most clients cannot spawn `npx.cmd` directly. Use the `cmd /c` form or the local clone form. The examples below use the macOS / Linux npx form; swap in the Windows row where needed.
 
-# node form (after cloning to C:\tools\electron-mcp)
-claude mcp add -s user electron-mcp -- node C:\tools\electron-mcp\dist\index.js
-```
-
-From **Git Bash**, add `MSYS_NO_PATHCONV=1`. Without it, Git Bash rewrites `/c` to `C:/` and the server will not start:
-
-```sh
-MSYS_NO_PATHCONV=1 claude mcp add -s user electron-mcp -- cmd /c npx -y github:ks-rdz-07/electron-mcp#v1.0.0
-MSYS_NO_PATHCONV=1 claude mcp add -s user electron-mcp -- node C:/tools/electron-mcp/dist/index.js
-```
-
-Check it with `claude mcp list` (it should show `electron-mcp: ... - Connected`).
-
-### macOS and Linux
-
-```sh
-claude mcp add -s user electron-mcp -- npx -y github:ks-rdz-07/electron-mcp#v1.0.0
-# or
-claude mcp add -s user electron-mcp -- node /path/to/electron-mcp/dist/index.js
-```
-
-### Other MCP clients (JSON config)
+Most JSON-config clients take this block (only the file differs):
 
 ```json
 {
   "mcpServers": {
     "electron-mcp": {
-      "command": "cmd",
-      "args": ["/c", "npx", "-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
+      "command": "npx",
+      "args": ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
     }
   }
 }
 ```
 
-On macOS and Linux use `"command": "npx"` and drop `"/c"`. For the local form use `"command": "node"` and `"args": ["C:/tools/electron-mcp/dist/index.js"]`.
+<details>
+<summary><b>Claude Code</b></summary>
+
+```sh
+claude mcp add -s user electron-mcp -- npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+```
+
+Windows (PowerShell or `cmd.exe`):
+
+```powershell
+claude mcp add -s user electron-mcp -- cmd /c npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+# or, after cloning to C:\tools\electron-mcp
+claude mcp add -s user electron-mcp -- node C:\tools\electron-mcp\dist\index.js
+```
+
+From Git Bash, prefix with `MSYS_NO_PATHCONV=1`, otherwise Git Bash rewrites `/c` to `C:/` and the server will not start:
+
+```sh
+MSYS_NO_PATHCONV=1 claude mcp add -s user electron-mcp -- cmd /c npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+```
+
+Use `-s project` instead of `-s user` to write a shared `.mcp.json` in the repo. Check with `claude mcp list` (it should show `electron-mcp: ... - Connected`).
+
+</details>
+
+<details>
+<summary><b>Claude Desktop</b></summary>
+
+Settings → Developer → Edit Config, or edit the file directly:
+
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+
+Add the `mcpServers` block above and restart Claude Desktop.
+
+</details>
+
+<details>
+<summary><b>Cursor</b></summary>
+
+Click **Install in Cursor** at the top, or add the `mcpServers` block to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project).
+
+</details>
+
+<details>
+<summary><b>VS Code (GitHub Copilot agent mode)</b></summary>
+
+Click **Install in VS Code** at the top, or run:
+
+```sh
+code --add-mcp '{"name":"electron-mcp","command":"npx","args":["-y","github:ks-rdz-07/electron-mcp#v1.0.0"]}'
+```
+
+Or add it to `.vscode/mcp.json` in the workspace (note the `servers` key):
+
+```json
+{
+  "servers": {
+    "electron-mcp": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><b>Windsurf</b></summary>
+
+Add the `mcpServers` block to `~/.codeium/windsurf/mcp_config.json`, then press refresh in the Cascade MCP panel.
+
+</details>
+
+<details>
+<summary><b>OpenAI Codex CLI</b></summary>
+
+```sh
+codex mcp add electron-mcp -- npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+```
+
+Or in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.electron-mcp]
+command = "npx"
+args = ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
+```
+
+</details>
+
+<details>
+<summary><b>Gemini CLI</b></summary>
+
+```sh
+gemini mcp add -s user electron-mcp -- npx -y github:ks-rdz-07/electron-mcp#v1.0.0
+```
+
+Or add the `mcpServers` block to `~/.gemini/settings.json` (or `.gemini/settings.json` in a project).
+
+</details>
+
+<details>
+<summary><b>GitHub Copilot CLI</b></summary>
+
+Run `/mcp add` inside `copilot`, or add to `~/.copilot/mcp-config.json`:
+
+```json
+{
+  "mcpServers": {
+    "electron-mcp": {
+      "type": "local",
+      "command": "npx",
+      "args": ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><b>Cline</b></summary>
+
+MCP Servers → Installed → Configure MCP Servers, then add the `mcpServers` block to `cline_mcp_settings.json`.
+
+</details>
+
+<details>
+<summary><b>Roo Code</b></summary>
+
+Add the `mcpServers` block to `.roo/mcp.json` (project) or open the global file from the MCP panel.
+
+</details>
+
+<details>
+<summary><b>Kilo Code</b></summary>
+
+MCP Servers → Edit Global MCP (or `.kilocode/mcp.json` in a project), then add the `mcpServers` block.
+
+</details>
+
+<details>
+<summary><b>Zed</b></summary>
+
+In `settings.json`:
+
+```json
+{
+  "context_servers": {
+    "electron-mcp": {
+      "command": "npx",
+      "args": ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><b>JetBrains IDEs (AI Assistant / Junie)</b></summary>
+
+Settings → Tools → AI Assistant → Model Context Protocol (MCP) → Add → **As JSON**, and paste the `mcpServers` block. Junie has the same option under Settings → Tools → Junie → MCP Settings.
+
+</details>
+
+<details>
+<summary><b>Continue</b></summary>
+
+Create `.continue/mcpServers/electron-mcp.yaml`:
+
+```yaml
+name: electron-mcp
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: electron-mcp
+    command: npx
+    args: ["-y", "github:ks-rdz-07/electron-mcp#v1.0.0"]
+```
+
+</details>
+
+<details>
+<summary><b>opencode</b></summary>
+
+In `opencode.json` (project) or `~/.config/opencode/opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "electron-mcp": {
+      "type": "local",
+      "command": ["npx", "-y", "github:ks-rdz-07/electron-mcp#v1.0.0"],
+      "enabled": true
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><b>Goose</b></summary>
+
+```sh
+goose session --with-extension "npx -y github:ks-rdz-07/electron-mcp#v1.0.0"
+```
+
+To keep it, run `goose configure` → Add Extension → Command-line Extension, and enter the same command.
+
+</details>
+
+<details>
+<summary><b>Amazon Q Developer CLI</b></summary>
+
+Add the `mcpServers` block to `~/.aws/amazonq/mcp.json` (global) or `.amazonq/mcp.json` (workspace).
+
+</details>
+
+<details>
+<summary><b>Kiro</b></summary>
+
+Add the `mcpServers` block to `~/.kiro/settings/mcp.json` (global) or `.kiro/settings/mcp.json` (workspace).
+
+</details>
+
+<details>
+<summary><b>Warp</b></summary>
+
+Settings → AI → Manage MCP servers → Add, and paste the `mcpServers` block.
+
+</details>
+
+<details>
+<summary><b>LM Studio</b></summary>
+
+Program tab → Install → Edit `mcp.json`, and add the `mcpServers` block.
+
+</details>
+
+<details>
+<summary><b>Any other MCP client</b></summary>
+
+It is a standard stdio server: point the client at `npx -y github:ks-rdz-07/electron-mcp#v1.0.0` or `node /path/to/electron-mcp/dist/index.js`. No environment variables are required.
+
+</details>
 
 ## Electron binary
 
@@ -117,8 +372,9 @@ Ask your agent things like:
 | `ELECTRON_MCP_ALLOWED_ROOTS` | `;`-separated folders. When set, `start_app` only launches apps inside them. |
 | `ELECTRON_MCP_OUTPUT_ROOTS` | `;`-separated folders that screenshots, traces, HAR, PDF and other output may be written to. |
 | `ELECTRON_MCP_NO_SANDBOX` | `1` adds `--no-sandbox` (CI and containers). Also on when `CI=true` or no `DISPLAY` is set. |
+| `ELECTRON_MCP_*` (any other name) | Values that `{{secret:NAME}}` and `{{env.NAME}}` in tool arguments may read, for example `ELECTRON_MCP_SECRET_API_TOKEN`. No other environment variable can be read from tool arguments. |
 
-Output is always refused inside system and credential folders (Windows, Program Files, ProgramData, `.ssh`, `.aws`, `.gnupg` and others), even with no allowlist set. On Windows, Git Bash style paths such as `/c/work/app` are accepted and converted to `C:/work/app`.
+Output is always refused inside system and credential folders (Windows, Program Files, ProgramData, `.ssh`, `.aws`, `.gnupg`, `.git-credentials`, `.npmrc`, `.netrc` and others), and the same guard applies to files tools read (`set_file_input`, `load_storage_state`, `run_script` files), even with no allowlist set. On Windows, Git Bash style paths such as `/c/work/app` are accepted and converted to `C:/work/app`.
 
 ## Security notes
 
@@ -130,6 +386,7 @@ Read these before pointing the server at an app that holds real data.
 - `set_clipboard` and `get_clipboard` use the system clipboard of the machine.
 - `set_permission`, `network_stub`, `set_cookie` and `set_storage` change app state. `stop_app` kills apps that `start_app` launched and only detaches from attached apps.
 - Use `ELECTRON_MCP_ALLOWED_ROOTS` and `ELECTRON_MCP_OUTPUT_ROOTS` to limit which apps can be launched and where files can be written.
+- **Secrets in tool arguments.** `{{secret:NAME}}` and `{{env.NAME}}` only read `ELECTRON_MCP_*` variables, so a steered agent cannot pull the API keys and cloud credentials the server inherits from your client. A secret you do expose is masked in tool output, but the agent can still type it into the app or send it to a URL, so expose only what the app under test needs.
 - The knowledge and audit tools (`electron_*`) are read-only and run no code. Their advice is based on Electron docs verified up to Electron 45 (see `electron_knowledge_version`).
 
 Two tools have similar names but do different things: `electron_security_audit` (runtime) inspects a **running** app through the main process, and `electron_audit_security` (knowledge) reviews the **config text** you pass in.
@@ -277,25 +534,12 @@ The server also exposes 6 prompts (`debug_blank_window`, `find_renderer_exceptio
 | `electron_explain_concept` | Get a clear, authoritative explanation of an Electron concept. |
 | `electron_knowledge_version` | Return metadata about the embedded Electron knowledge used by this MCP's analysis tools -- the date it was last verified against official Electron docs, the cur |
 
-## What changed from upstream
-
-Fixes made while combining the two servers (details in [CHANGELOG.md](CHANGELOG.md)):
-
-- **Install no longer breaks.** `electron-debug-mcp@1.10.0` on npm runs a `postinstall` script (`scripts/ensure-electron.mjs`) that is missing from the published tarball, so `npm install` and `npx` fail with `MODULE_NOT_FOUND`. This package has no install scripts at all, and Electron is optional.
-- **Single-file bundle, zero runtime dependencies.** `npx` fetches one file instead of installing a dependency tree, and `node dist/index.js` works from a plain clone.
-- **Electron 45 support for main-process clipboard.** Electron 45 removed the clipboard linked binding and moved the main-process clipboard to the async `ClipboardItem` API. `get_clipboard` and `set_clipboard` now work on Electron 45 and still work on older versions.
-- **`run_script` steps work with the current MCP SDK.** The step runner looked up tool handlers under a field name the SDK no longer uses, so every step failed with "Tool is not registered". It now also lets a script call the knowledge tools.
-- **Electron is found where the app keeps it.** `start_app` now checks the target app's own `node_modules/electron`, and a lazy Electron download no longer writes to stdout (which would corrupt the MCP stream).
-- **Windows paths.** Git Bash style paths (`/c/work/app`) are accepted, protected system folders come from `SystemRoot` / `ProgramFiles` / `ProgramData` instead of assuming drive `C:`, and a folder named like `..cache` is no longer mistaken for a parent directory.
-- Tool annotations are sent through the SDK's own `registerTool` instead of a private-field override, and tool names are checked for uniqueness at startup (the SDK refuses duplicates).
-- Dropped the YawLabs `oam` runtime launcher and its release tooling; the bin is plain Node.
-
 ## Development
 
 ```sh
 npm install
 npm run typecheck
-npm test          # bundle, unit tests from both upstreams, combined tests, stdio smoke test
+npm test          # bundle, unit tests, stdio server tests, smoke test
 npm run test:e2e  # drives a real Electron app (test/fixtures/minimal-electron-app) through the server
 npm run pack:check
 ```
@@ -304,6 +548,14 @@ npm run pack:check
 
 After changing anything under `src/`, run `npm run build` and commit `dist/index.js` (CI fails if it is out of date).
 
+## Contributing
+
+Bug reports, fixes and new tools are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security policy
+
+Please do not report vulnerabilities in public issues. See [SECURITY.md](SECURITY.md) for how to report one privately.
+
 ## License
 
-MIT for the combined work, see [LICENSE](LICENSE). Code taken from the upstream projects keeps its original license and copyright: ISC for the runtime tools ([LICENSE.electron-debug-mcp](LICENSE.electron-debug-mcp)) and MIT for the knowledge tools ([LICENSE.yawlabs](LICENSE.yawlabs)). Bundled npm packages are listed in [NOTICE.md](NOTICE.md) with their license texts in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
+[MIT](LICENSE). Third-party notices for code this project builds on and for the npm packages bundled into `dist/index.js` are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).

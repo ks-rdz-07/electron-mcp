@@ -22,7 +22,7 @@ const StepRetrySchema = z.object({
 const ScriptStepSchema = z.object({
 	name: z.string().optional().describe("Human readable label for this step"),
 	tool: z.string().describe("MCP tool name to invoke (e.g. 'click_ax', 'type_text', 'assert_ui', 'wait_for')"),
-	args: z.record(z.unknown()).optional().describe("Arguments to pass to the tool. Supports {{vars.x}}, {{steps[0].result.x}}, and {{secret:KEY}} templating."),
+	args: z.record(z.unknown()).optional().describe("Arguments to pass to the tool. Supports {{vars.x}}, {{steps[0].result.x}}, and {{secret:ELECTRON_MCP_KEY}} templating (only ELECTRON_MCP_* environment variables can be read)."),
 	assign: z.string().optional().describe("Variable name to store this step's output into for subsequent steps"),
 	if: z.string().optional().describe("Conditional expression; step is skipped if falsy"),
 	expect: StepExpectSchema,
@@ -39,7 +39,7 @@ export function registerScriptTools(server: McpServer) {
 		"run_script",
 		{
 			description:
-				"Advanced server-side step runner & workflow engine: executes an array of tool steps sequentially with templating ({{vars.x}}, {{steps[0].result.x}}, {{secret:KEY}}), conditional branching (if), assertions (expect), automatic retries, diagnostic failure screenshots, and optional export to Playwright test specs.",
+				"Advanced server-side step runner & workflow engine: executes an array of tool steps sequentially with templating ({{vars.x}}, {{steps[0].result.x}}, {{secret:ELECTRON_MCP_KEY}}; only ELECTRON_MCP_* env vars), conditional branching (if), assertions (expect), automatic retries, diagnostic failure screenshots, and optional export to Playwright test specs.",
 			params: {
 				script: z.union([
 					z.array(ScriptStepSchema),

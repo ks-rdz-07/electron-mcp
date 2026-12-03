@@ -9,10 +9,8 @@ import { performanceTools } from "./tools/performance.js";
 import { referenceTools } from "./tools/reference.js";
 import { securityTools } from "./tools/security.js";
 
-// Yaw MCP renders a server's `instructions` once per session and truncates
-// anything over MAX_UPSTREAM_INSTRUCTIONS_BYTES = 2000 (yaw-mcp
-// src/upstream-instructions.ts). A string past the cap loses its tail
-// silently, so the ceiling is pinned here rather than remembered.
+// Some MCP hosts truncate a server's `instructions` past 2000 bytes and drop
+// the tail silently, so the ceiling is pinned here rather than remembered.
 const MAX_INSTRUCTIONS_BYTES = 2000;
 
 describe("server instructions", () => {

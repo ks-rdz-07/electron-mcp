@@ -1531,11 +1531,11 @@ describe("electron_configure_auto_update", () => {
   it("github provider embeds owner and repo", async () => {
     const result = await tool({
       provider: "github",
-      githubOwner: "yawlabs",
+      githubOwner: "example-org",
       githubRepo: "my-app",
     });
     assert.ok(result.includes("electron-updater"));
-    assert.ok(result.includes("yawlabs"));
+    assert.ok(result.includes("example-org"));
     assert.ok(result.includes("my-app"));
     assert.ok(result.includes('"provider": "github"'));
   });

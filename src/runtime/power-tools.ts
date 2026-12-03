@@ -3146,7 +3146,7 @@ export async function getDownloads(
 ): Promise<Record<string, unknown>> {
 	const directory = options.directory
 		? validateOutputPath(options.directory)
-		: validateOutputPath(path.join(os.tmpdir(), "electron-debug-mcp-downloads"));
+		: validateOutputPath(path.join(os.tmpdir(), "electron-mcp-downloads"));
 	fs.mkdirSync(directory, { recursive: true });
 	const expression = `(() => {
 		try {
@@ -3578,6 +3578,14 @@ function decodeVLQ(str: string, index: { pos: number }): number {
 	return (result & 1) ? -(result >> 1) : (result >> 1);
 }
 
+function isSameFileContent(filePath: string, content: string): boolean {
+	try {
+		return fs.readFileSync(filePath, "utf8") === content;
+	} catch {
+		return false;
+	}
+}
+
 export function resolveSourceMapping(
 	source: string,
 	frameUrl?: string,
@@ -3586,6 +3594,10 @@ export function resolveSourceMapping(
 	contextLines = 3,
 ): Record<string, unknown> | undefined {
 	try {
+		// Read files next to the frame's script only when that file is the code that ran:
+		// a page can claim any file:// URL with `//# sourceURL=`.
+		const scriptPath = frameUrl?.startsWith("file://") ? filePathFromUrl(frameUrl) : undefined;
+		const localScript = scriptPath && isSameFileContent(scriptPath, source) ? scriptPath : undefined;
 		let mapJson: any = null;
 		const match = source.match(/\/\/[#@]\s*sourceMappingURL=(.+?)(?:\s*$)/m);
 		if (match) {
@@ -3593,17 +3605,15 @@ export function resolveSourceMapping(
 			if (url.startsWith("data:application/json;base64,") || url.startsWith("data:application/json;charset=utf-8;base64,")) {
 				const base64 = url.split("base64,")[1];
 				mapJson = JSON.parse(Buffer.from(base64, "base64").toString("utf8"));
-			} else if (frameUrl && frameUrl.startsWith("file://")) {
-				const scriptPath = filePathFromUrl(frameUrl);
-				const mapPath = path.resolve(path.dirname(scriptPath), url);
+			} else if (localScript) {
+				const mapPath = path.resolve(path.dirname(localScript), url);
 				if (fs.existsSync(mapPath)) {
 					mapJson = JSON.parse(fs.readFileSync(mapPath, "utf8"));
 				}
 			}
 		}
-		if (!mapJson && frameUrl && frameUrl.startsWith("file://")) {
-			const scriptPath = filePathFromUrl(frameUrl);
-			const mapPath = `${scriptPath}.map`;
+		if (!mapJson && localScript) {
+			const mapPath = `${localScript}.map`;
 			if (fs.existsSync(mapPath)) {
 				mapJson = JSON.parse(fs.readFileSync(mapPath, "utf8"));
 			}
@@ -3647,10 +3657,9 @@ export function resolveSourceMapping(
 
 		const sourceFile = mapJson.sources[bestMatch.sourceIdx];
 		let originalSource = mapJson.sourcesContent?.[bestMatch.sourceIdx];
-		if (!originalSource && frameUrl && frameUrl.startsWith("file://")) {
+		if (!originalSource && localScript) {
 			try {
-				const scriptDir = path.dirname(filePathFromUrl(frameUrl));
-				const resolvedSrc = path.resolve(scriptDir, sourceFile);
+				const resolvedSrc = path.resolve(path.dirname(localScript), sourceFile);
 				if (fs.existsSync(resolvedSrc)) {
 					originalSource = fs.readFileSync(resolvedSrc, "utf8");
 				}
@@ -4139,7 +4148,7 @@ export async function inferIpcSchemas(
 	}
 
 	const typescriptDeclarations = [
-		"// Auto-inferred IPC contracts from electron-debug-mcp",
+		"// Auto-inferred IPC contracts from electron-mcp",
 		"export interface InferredIpcChannels {",
 		...tsSignatures,
 		"}",
