@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `fill_form` clicked the middle of the page instead of the element when a checkbox or the submit button was given as an accessibility ref.
 - `start_app` passed the server's `ELECTRON_MCP_*` variables, including `{{secret:...}}` values, to the app it started, so `evaluate_main`, `ipc_invoke` or a `mock_electron_api` implementation could read them from `process.env` in the main process. They are now removed from the app's environment.
 - `restore_electron_mocks` with only `module` restored every mock, not just that module's (the filter needed both `module` and `method`). `module` alone now restores that module's mocks, and `method` alone that method in every module.
+- `electron_security_audit` read the executable path the app under audit reported (`app.getPath("exe")`) from any location to check the binary fuses. The path now goes through the path guard; when the guard refuses it (for example under `Program Files`, or outside `ELECTRON_MCP_OUTPUT_ROOTS`), `fuses` is `{ status: "unchecked", reason }` instead of being read.
 
 ## [1.0.4] - 2026-12-03
 

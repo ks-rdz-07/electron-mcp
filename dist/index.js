@@ -78962,6 +78962,38 @@ var VLQ_BASE64_VALUES = /* @__PURE__ */ new Map();
 for (let i = 0; i < VLQ_BASE64_CHARS.length; i++) {
   VLQ_BASE64_VALUES.set(VLQ_BASE64_CHARS[i], i);
 }
+function readFuses(exePath) {
+  if (typeof exePath !== "string" || !exePath) return { status: "unfused-or-dev" };
+  let resolved;
+  try {
+    resolved = validateOutputPath(exePath);
+  } catch (err) {
+    return {
+      status: "unchecked",
+      reason: `Path guard refused ${exePath}: ${err instanceof Error ? err.message : String(err)}`
+    };
+  }
+  if (!fs4.existsSync(resolved)) return { status: "unfused-or-dev" };
+  try {
+    const buf = fs4.readFileSync(resolved);
+    const sentinel = Buffer.from("dL7pKGdnNz796PbbjQW5vHjj");
+    const idx = buf.indexOf(sentinel);
+    if (idx !== -1) {
+      return {
+        sentinelFound: true,
+        status: "fused",
+        runAsNode: buf[idx + 24] === 50 ? false : buf[idx + 24] === 49 ? true : "unfused",
+        enableCookieEncryption: buf[idx + 25] === 49,
+        nodeOptions: buf[idx + 26] === 50 ? false : buf[idx + 26] === 49 ? true : "unfused",
+        nodeCliInspect: buf[idx + 27] === 50 ? false : buf[idx + 27] === 49 ? true : "unfused",
+        embeddedAsarIntegrityValidation: buf[idx + 28] === 49,
+        onlyLoadAppFromAsar: buf[idx + 29] === 49
+      };
+    }
+  } catch {
+  }
+  return { status: "unfused-or-dev" };
+}
 async function runElectronSecurityAudit(electronProcess) {
   await updateCDPTargets(electronProcess);
   const expression = `(() => {
@@ -79088,27 +79120,7 @@ async function runElectronSecurityAudit(electronProcess) {
     details: badNav.length > 0 ? `No will-navigate listener on webContents ID(s): ${badNav.map((w) => w.id).join(", ")}` : "will-navigate listener is installed to guard remote navigation",
     recommendation: "Attach a will-navigate event listener to prevent windows from navigating to untrusted external URLs."
   });
-  let fuses = { status: "unfused-or-dev" };
-  if (data.exePath && fs4.existsSync(data.exePath)) {
-    try {
-      const buf = fs4.readFileSync(data.exePath);
-      const sentinel = Buffer.from("dL7pKGdnNz796PbbjQW5vHjj");
-      const idx = buf.indexOf(sentinel);
-      if (idx !== -1) {
-        fuses = {
-          sentinelFound: true,
-          status: "fused",
-          runAsNode: buf[idx + 24] === 50 ? false : buf[idx + 24] === 49 ? true : "unfused",
-          enableCookieEncryption: buf[idx + 25] === 49,
-          nodeOptions: buf[idx + 26] === 50 ? false : buf[idx + 26] === 49 ? true : "unfused",
-          nodeCliInspect: buf[idx + 27] === 50 ? false : buf[idx + 27] === 49 ? true : "unfused",
-          embeddedAsarIntegrityValidation: buf[idx + 28] === 49,
-          onlyLoadAppFromAsar: buf[idx + 29] === 49
-        };
-      }
-    } catch {
-    }
-  }
+  const fuses = readFuses(data.exePath);
   if (data.isPackaged && fuses.status === "fused") {
     if (fuses.runAsNode !== false) {
       findings.push({

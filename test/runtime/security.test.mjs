@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { appEnv, resolveSecretPlaceholders, validateOutputPath } from "../../.tsbuild/runtime/process-manager.js";
-import { readFrameFile, resolveSourceMapping } from "../../.tsbuild/runtime/power-tools.js";
+import { readFrameFile, readFuses, resolveSourceMapping } from "../../.tsbuild/runtime/power-tools.js";
 import {
   evaluateCondition,
   evaluateExpectation,
@@ -176,4 +176,26 @@ test("apps the server starts do not inherit ELECTRON_MCP_* variables", () => {
     ELECTRON_PATH: "/opt/electron",
   });
   assert.deepEqual(env, { PATH: "/bin", ELECTRON_PATH: "/opt/electron" });
+});
+
+// electron_security_audit reads the exe path the app under audit reports.
+test("electron_security_audit reads the fuse flags only from paths the guard allows", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "emcp-sec-"));
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), "emcp-sec-"));
+  try {
+    const exe = path.join(dir, "app.exe");
+    fs.writeFileSync(exe, Buffer.concat([Buffer.from("MZ--dL7pKGdnNz796PbbjQW5vHjj"), Buffer.from("r1r1r1")]));
+    assert.equal(readFuses(exe).status, "fused");
+    assert.equal(readFuses(path.join(dir, "missing.exe")).status, "unfused-or-dev");
+    assert.equal(readFuses(undefined).status, "unfused-or-dev");
+    process.env.ELECTRON_MCP_OUTPUT_ROOTS = other;
+    const refused = readFuses(exe);
+    assert.equal(refused.status, "unchecked");
+    assert.match(refused.reason, /Path guard refused/);
+    assert.equal(readFuses(path.join(os.homedir(), ".npmrc")).status, "unchecked");
+  } finally {
+    delete process.env.ELECTRON_MCP_OUTPUT_ROOTS;
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(other, { recursive: true, force: true });
+  }
 });

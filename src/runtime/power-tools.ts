@@ -3737,6 +3737,43 @@ export interface SecurityAuditResult {
 	fuses?: Record<string, unknown>;
 }
 
+/**
+ * Read the Electron fuse flags from an app executable. The path comes from the
+ * app under audit (app.getPath("exe")), so it goes through the same path guard
+ * as every other file the tools touch before the file is read.
+ */
+export function readFuses(exePath: unknown): Record<string, unknown> {
+	if (typeof exePath !== "string" || !exePath) return { status: "unfused-or-dev" };
+	let resolved: string;
+	try {
+		resolved = validateOutputPath(exePath);
+	} catch (err) {
+		return {
+			status: "unchecked",
+			reason: `Path guard refused ${exePath}: ${err instanceof Error ? err.message : String(err)}`,
+		};
+	}
+	if (!fs.existsSync(resolved)) return { status: "unfused-or-dev" };
+	try {
+		const buf = fs.readFileSync(resolved);
+		const sentinel = Buffer.from("dL7pKGdnNz796PbbjQW5vHjj");
+		const idx = buf.indexOf(sentinel);
+		if (idx !== -1) {
+			return {
+				sentinelFound: true,
+				status: "fused",
+				runAsNode: buf[idx + 24] === 0x32 ? false : (buf[idx + 24] === 0x31 ? true : "unfused"),
+				enableCookieEncryption: buf[idx + 25] === 0x31,
+				nodeOptions: buf[idx + 26] === 0x32 ? false : (buf[idx + 26] === 0x31 ? true : "unfused"),
+				nodeCliInspect: buf[idx + 27] === 0x32 ? false : (buf[idx + 27] === 0x31 ? true : "unfused"),
+				embeddedAsarIntegrityValidation: buf[idx + 28] === 0x31,
+				onlyLoadAppFromAsar: buf[idx + 29] === 0x31,
+			};
+		}
+	} catch { /* ignore exe read issues */ }
+	return { status: "unfused-or-dev" };
+}
+
 export async function runElectronSecurityAudit(
 	electronProcess: ElectronProcess,
 ): Promise<SecurityAuditResult> {
@@ -3898,26 +3935,7 @@ export async function runElectronSecurityAudit(
 	});
 
 	// 8. Fuses check
-	let fuses: Record<string, unknown> = { status: "unfused-or-dev" };
-	if (data.exePath && fs.existsSync(data.exePath)) {
-		try {
-			const buf = fs.readFileSync(data.exePath);
-			const sentinel = Buffer.from("dL7pKGdnNz796PbbjQW5vHjj");
-			const idx = buf.indexOf(sentinel);
-			if (idx !== -1) {
-				fuses = {
-					sentinelFound: true,
-					status: "fused",
-					runAsNode: buf[idx + 24] === 0x32 ? false : (buf[idx + 24] === 0x31 ? true : "unfused"),
-					enableCookieEncryption: buf[idx + 25] === 0x31,
-					nodeOptions: buf[idx + 26] === 0x32 ? false : (buf[idx + 26] === 0x31 ? true : "unfused"),
-					nodeCliInspect: buf[idx + 27] === 0x32 ? false : (buf[idx + 27] === 0x31 ? true : "unfused"),
-					embeddedAsarIntegrityValidation: buf[idx + 28] === 0x31,
-					onlyLoadAppFromAsar: buf[idx + 29] === 0x31,
-				};
-			}
-		} catch { /* ignore exe read issues */ }
-	}
+	const fuses = readFuses(data.exePath);
 
 	if (data.isPackaged && fuses.status === "fused") {
 		if (fuses.runAsNode !== false) {
