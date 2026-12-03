@@ -207,6 +207,7 @@ fn drives_the_fixture_app() {
     assert_eq!(value["result"]["result"]["value"], "rustaa");
 
     stage3(&mut c, &pid);
+    stage4(&mut c, &out_dir, &fixture);
 
     let gone = c.ok("wait_for", json!({ "hidden": "#nope", "timeoutMs": 2000 }));
     assert_eq!(gone["matched"], "hidden:#nope");
@@ -273,6 +274,188 @@ fn drives_the_fixture_app() {
     let after = c.ok("list_apps", json!({}));
     assert_eq!(after["processes"], json!([]));
     let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+/// Network and profile tools on the fixture page; files go to `out_dir`.
+fn stage4(c: &mut Client, out_dir: &std::path::Path, fixture: &std::path::Path) {
+    std::fs::create_dir_all(out_dir).unwrap();
+    let fetch = |c: &mut Client, url: &str| {
+        let expr =
+            format!("fetch('{url}').then(r => 'ok:' + r.status).catch(e => 'err:' + e.message)");
+        let v = c.ok("evaluate", json!({ "expression": expr }));
+        v["result"]["result"]["value"]
+            .as_str()
+            .unwrap_or("")
+            .to_string()
+    };
+
+    // Stub: fulfilled by the Fetch session, with custom headers.
+    let stub = c.ok(
+        "network_stub",
+        json!({
+            "urlPattern": "*stub.invalid/api*",
+            "action": "fulfill",
+            "status": 201,
+            "body": "{\"stubbed\":true}",
+            "contentType": "application/json",
+            "headers": { "Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "x-e2e", "x-e2e": "yes" },
+        }),
+    );
+    assert_eq!(stub["rule"]["status"], 201, "{stub}");
+    assert_eq!(stub["ruleCount"], 1);
+    let got = c.ok(
+        "evaluate",
+        json!({ "expression": "fetch('https://stub.invalid/api/1').then(async r => r.status + '|' + r.headers.get('x-e2e') + '|' + await r.text()).catch(e => 'err:' + e.message)" }),
+    );
+    assert_eq!(
+        got["result"]["result"]["value"], "201|yes|{\"stubbed\":true}",
+        "{got}"
+    );
+    c.ok(
+        "wait_network_idle",
+        json!({ "idleMs": 200, "timeoutMs": 5000 }),
+    );
+
+    let log = c.ok("get_network_log", json!({ "urlPattern": "stub.invalid" }));
+    let entries = log["entries"].as_array().unwrap();
+    let response = entries
+        .iter()
+        .find(|e| e["event"] == "response" && e["status"] == 201)
+        .unwrap_or_else(|| panic!("no stubbed response in {log}"));
+    let body = c.ok(
+        "get_response_body",
+        json!({ "requestId": response["requestId"] }),
+    );
+    assert_eq!(body["body"], "{\"stubbed\":true}", "{body}");
+    let cleared = c.ok("clear_network_stubs", json!({}));
+    assert_eq!(cleared["removed"], 1);
+
+    // Block: the request fails in the browser and shows up as a failure.
+    let blocked = c.ok("block_urls", json!({ "urls": ["*blocked.invalid*"] }));
+    assert_eq!(blocked["urls"][0], "*blocked.invalid*");
+    let r = fetch(c, "https://blocked.invalid/x");
+    assert!(r.starts_with("err:"), "{r}");
+    c.ok(
+        "wait_network_idle",
+        json!({ "idleMs": 200, "timeoutMs": 5000 }),
+    );
+    // `failed` entries carry no URL (as in Node), so match on the error text.
+    // A blocked request logs a `failed` event (no URL, empty errorText, as in Node).
+    let log = c.ok("get_network_log", json!({}));
+    let entries = log["entries"].as_array().unwrap();
+    let request = entries
+        .iter()
+        .find(|e| e["event"] == "request" && e["url"] == "https://blocked.invalid/x")
+        .unwrap_or_else(|| panic!("no blocked request in {log}"));
+    assert!(
+        entries
+            .iter()
+            .any(|e| e["event"] == "failed" && e["requestId"] == request["requestId"]),
+        "{log}"
+    );
+    c.ok("block_urls", json!({ "urls": [] }));
+    let har = c.ok("export_har", json!({ "path": out_dir.join("net.har") }));
+    assert!(
+        har["artifactUri"]
+            .as_str()
+            .unwrap()
+            .starts_with("electron://artifact/")
+    );
+    assert!(
+        std::fs::read_to_string(out_dir.join("net.har"))
+            .unwrap()
+            .contains("\"version\": \"1.2\"")
+    );
+
+    let m = c.ok("get_performance_metrics", json!({}));
+    assert!(m["metrics"]["Nodes"].as_f64().unwrap() > 0.0, "{m}");
+
+    c.ok("start_coverage", json!({}));
+    c.ok(
+        "evaluate",
+        json!({ "expression": "(function covered(){ return 1 })()" }),
+    );
+    let cov_file = out_dir.join("coverage.json");
+    let cov = c.ok("stop_coverage", json!({ "path": cov_file }));
+    assert!(
+        cov["js"]["result"]
+            .as_array()
+            .is_some_and(|a| !a.is_empty()),
+        "coverage result"
+    );
+    assert!(cov_file.exists());
+
+    c.ok("start_cpu_profile", json!({}));
+    c.ok(
+        "evaluate",
+        json!({ "expression": "let s = 0; for (let i = 0; i < 1e6; i++) s += i; s" }),
+    );
+    let cpu_file = out_dir.join("p.cpuprofile");
+    let cpu = c.ok("stop_cpu_profile", json!({ "path": cpu_file }));
+    assert!(cpu["bytes"].as_u64().unwrap() > 0);
+    let profile: Value =
+        serde_json::from_str(&std::fs::read_to_string(&cpu_file).unwrap()).unwrap();
+    assert!(profile["nodes"].as_array().is_some_and(|n| !n.is_empty()));
+
+    let heap_file = out_dir.join("h.heapsnapshot");
+    let heap = c.ok("heap_snapshot", json!({ "path": heap_file }));
+    assert!(heap["bytes"].as_u64().unwrap() > 1000, "{heap}");
+    assert!(
+        std::fs::read_to_string(&heap_file)
+            .unwrap()
+            .starts_with("{\"snapshot\"")
+    );
+
+    let base = out_dir.join("base.png");
+    c.ok("save_screenshot", json!({ "path": base }));
+    let diff = c.ok("diff_screenshot", json!({ "baselinePath": base }));
+    assert!(diff["similarity"].as_f64().unwrap() > 0.0, "{diff}");
+    assert_eq!(diff["baselineSha256"].as_str().unwrap().len(), 64);
+    let same = c.ok(
+        "diff_screenshot",
+        json!({ "baselinePath": base, "currentPath": base }),
+    );
+    assert_eq!(same["identical"], true);
+
+    let upload = out_dir.join("upload.txt");
+    std::fs::write(&upload, "e2e upload").unwrap();
+    c.ok("evaluate", json!({ "expression": "document.body.insertAdjacentHTML('beforeend', '<input type=\"file\" id=\"e2e-file\">'); 1" }));
+    let set = c.ok(
+        "set_file_input",
+        json!({ "selector": "#e2e-file", "files": [upload] }),
+    );
+    assert_eq!(set["files"].as_array().unwrap().len(), 1);
+    let name = c.ok(
+        "evaluate",
+        json!({ "expression": "document.getElementById('e2e-file').files[0].name" }),
+    );
+    assert_eq!(name["result"]["result"]["value"], "upload.txt");
+    let refused = c.err(
+        "set_file_input",
+        json!({ "selector": "#e2e-file", "files": [dirs_home().join(".ssh").join("id_rsa")] }),
+    );
+    assert!(refused.starts_with("Refusing"), "{refused}");
+    // Electron pages have no Page.printToPDF: print_pdf falls back to the main
+    // process, which needs inspectMain. A second app keeps --inspect away from
+    // the main one (with it, clipped screenshots time out on Windows).
+    let second = c.ok(
+        "start_app",
+        json!({ "appPath": fixture, "inspectMain": true }),
+    );
+    let pdf_pid = second["id"].as_str().unwrap().to_string();
+    c.ok(
+        "wait_for",
+        json!({ "processId": pdf_pid, "selector": "#go", "timeoutMs": 20000 }),
+    );
+    let pdf_file = out_dir.join("page.pdf");
+    let pdf = c.ok(
+        "print_pdf",
+        json!({ "processId": pdf_pid, "path": pdf_file }),
+    );
+    assert!(pdf["bytes"].as_u64().unwrap() > 100);
+    assert!(std::fs::read(&pdf_file).unwrap().starts_with(b"%PDF-"));
+
+    c.ok("stop_app", json!({ "processId": pdf_pid }));
 }
 
 /// Accessibility refs, the remaining page tools and run_script, on the fixture page.

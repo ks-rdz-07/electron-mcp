@@ -261,6 +261,123 @@ fn runtime_cases() -> Vec<(&'static str, Value)> {
             "run_script",
             json!({ "script": "[{\"tool\":\"type_text\",\"args\":{\"text\":\"hi\"}}]", "exportAs": "json", "stopOnFirstError": false }),
         ),
+        // Stage 4: network and profile tools without a running app.
+        ("get_network_log", json!({})),
+        ("get_network_log", json!({ "processId": "nope" })),
+        ("get_response_body", json!({ "requestId": "1" })),
+        (
+            "get_response_body",
+            json!({ "requestId": "1", "processId": "nope" }),
+        ),
+        ("block_urls", json!({ "urls": ["*"] })),
+        ("block_urls", json!({ "urls": ["*"], "processId": "nope" })),
+        ("set_extra_headers", json!({ "headers": { "x": "y" } })),
+        (
+            "set_extra_headers",
+            json!({ "headers": { "x": "y" }, "processId": "nope" }),
+        ),
+        (
+            "network_stub",
+            json!({ "urlPattern": "*", "action": "fulfill" }),
+        ),
+        (
+            "network_stub",
+            json!({ "urlPattern": "*", "action": "fulfill", "processId": "nope" }),
+        ),
+        ("clear_network_stubs", json!({})),
+        ("clear_network_stubs", json!({ "processId": "nope" })),
+        ("wait_network_idle", json!({})),
+        ("wait_network_idle", json!({ "processId": "nope" })),
+        ("export_har", json!({})),
+        ("export_har", json!({ "processId": "nope" })),
+        ("emulate_network", json!({ "offline": true })),
+        (
+            "emulate_network",
+            json!({ "offline": true, "processId": "nope" }),
+        ),
+        ("get_downloads", json!({})),
+        ("get_downloads", json!({ "processId": "nope" })),
+        ("network_failure_report", json!({})),
+        ("network_failure_report", json!({ "processId": "nope" })),
+        ("offline_resilience_check", json!({})),
+        ("offline_resilience_check", json!({ "processId": "nope" })),
+        ("start_tracing", json!({})),
+        ("start_tracing", json!({ "processId": "nope" })),
+        ("stop_tracing", json!({})),
+        ("stop_tracing", json!({ "processId": "nope" })),
+        ("get_performance_metrics", json!({})),
+        ("get_performance_metrics", json!({ "processId": "nope" })),
+        ("start_cpu_profile", json!({})),
+        ("start_cpu_profile", json!({ "processId": "nope" })),
+        ("stop_cpu_profile", json!({})),
+        ("stop_cpu_profile", json!({ "processId": "nope" })),
+        ("heap_snapshot", json!({})),
+        ("heap_snapshot", json!({ "processId": "nope" })),
+        ("diff_screenshot", json!({ "baselinePath": "b.png" })),
+        (
+            "diff_screenshot",
+            json!({ "baselinePath": "b.png", "processId": "nope" }),
+        ),
+        ("get_audit_issues", json!({})),
+        ("get_audit_issues", json!({ "processId": "nope" })),
+        ("start_coverage", json!({})),
+        ("start_coverage", json!({ "processId": "nope" })),
+        ("stop_coverage", json!({})),
+        ("stop_coverage", json!({ "processId": "nope" })),
+        (
+            "set_file_input",
+            json!({ "selector": "input", "files": ["a.txt"] }),
+        ),
+        (
+            "set_file_input",
+            json!({ "selector": "input", "files": ["a.txt"], "processId": "nope" }),
+        ),
+        ("emulate", json!({ "clear": true })),
+        ("emulate", json!({ "clear": true, "processId": "nope" })),
+        ("start_screencast", json!({})),
+        ("start_screencast", json!({ "processId": "nope" })),
+        ("stop_screencast", json!({})),
+        ("stop_screencast", json!({ "processId": "nope" })),
+        ("set_breakpoint", json!({ "lineNumber": 0, "url": "x" })),
+        (
+            "set_breakpoint",
+            json!({ "lineNumber": 0, "url": "x", "processId": "nope" }),
+        ),
+        ("remove_breakpoint", json!({ "breakpointId": "1" })),
+        (
+            "remove_breakpoint",
+            json!({ "breakpointId": "1", "processId": "nope" }),
+        ),
+        (
+            "resolve_stack",
+            json!({ "frames": [{ "url": "x", "lineNumber": 0 }] }),
+        ),
+        (
+            "resolve_stack",
+            json!({ "frames": [{ "url": "x", "lineNumber": 0 }], "processId": "nope" }),
+        ),
+        ("perf_audit", json!({})),
+        ("perf_audit", json!({ "processId": "nope" })),
+        ("capture_mhtml", json!({})),
+        ("capture_mhtml", json!({ "processId": "nope" })),
+        ("virtual_clock", json!({ "policy": "pause" })),
+        (
+            "virtual_clock",
+            json!({ "policy": "pause", "processId": "nope" }),
+        ),
+        ("print_pdf", json!({})),
+        ("print_pdf", json!({ "processId": "nope" })),
+        ("perf_snapshot", json!({})),
+        ("perf_snapshot", json!({ "processId": "nope" })),
+        ("leak_check", json!({})),
+        ("leak_check", json!({ "processId": "nope" })),
+        ("get_response_body", json!({})),
+        ("network_stub", json!({})),
+        ("diff_screenshot", json!({})),
+        ("set_file_input", json!({})),
+        ("set_breakpoint", json!({})),
+        ("resolve_stack", json!({})),
+        ("virtual_clock", json!({})),
     ]
 }
 
@@ -740,7 +857,7 @@ fn rust_server_matches_node_server() {
     let node_tools = node.request("tools/list", json!({}))["result"]["tools"].clone();
     let rust_tools = rust.request("tools/list", json!({}))["result"]["tools"].clone();
     let rust_tools = rust_tools.as_array().unwrap();
-    assert_eq!(rust_tools.len(), 70, "the Rust server lists 70 tools");
+    assert_eq!(rust_tools.len(), 105, "the Rust server lists 105 tools");
     for rt in rust_tools {
         let name = rt["name"].as_str().unwrap();
         let nt = node_tools

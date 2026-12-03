@@ -24,7 +24,10 @@ pub struct Cdp {
     closed: Arc<AtomicBool>,
     reader: JoinHandle<()>,
     events: broadcast::Sender<(String, Value)>,
+    listeners: Listeners,
 }
+
+type Listeners = Arc<Mutex<Vec<mpsc::UnboundedSender<(String, Value)>>>>;
 
 impl Cdp {
     pub async fn connect(url: &str, on_event: Option<EventHandler>) -> Result<Cdp> {
@@ -48,7 +51,13 @@ impl Cdp {
         });
 
         let events = broadcast::channel::<(String, Value)>(64).0;
-        let (p, c, ev) = (pending.clone(), closed.clone(), events.clone());
+        let listeners: Listeners = Arc::default();
+        let (p, c, ev, ls) = (
+            pending.clone(),
+            closed.clone(),
+            events.clone(),
+            listeners.clone(),
+        );
         let reader = tokio::spawn(async move {
             while let Some(msg) = stream.next().await {
                 let Ok(msg) = msg else { break };
@@ -84,6 +93,9 @@ impl Cdp {
                     if ev.receiver_count() > 0 {
                         let _ = ev.send((method.to_string(), params.clone()));
                     }
+                    ls.lock()
+                        .unwrap()
+                        .retain(|l| l.send((method.to_string(), params.clone())).is_ok());
                 }
             }
             c.store(true, Ordering::SeqCst);
@@ -99,6 +111,7 @@ impl Cdp {
             closed,
             reader,
             events,
+            listeners,
         })
     }
 
@@ -123,6 +136,15 @@ impl Cdp {
     /// (`client.on(...)` in the Node server).
     pub fn subscribe(&self) -> broadcast::Receiver<(String, Value)> {
         self.events.subscribe()
+    }
+
+    /// Every later CDP event, unbounded: for bulk streams (heap snapshot
+    /// chunks, trace data) that would overrun the broadcast channel. Drop the
+    /// receiver to stop listening.
+    pub fn listen(&self) -> mpsc::UnboundedReceiver<(String, Value)> {
+        let (tx, rx) = mpsc::unbounded_channel();
+        self.listeners.lock().unwrap().push(tx);
+        rx
     }
 
     pub fn close(&self) {
