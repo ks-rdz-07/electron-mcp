@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Rust port, stage 1 (`rust/`): the 18 knowledge tools over stdio, with ported tests and a parity test against the Node server. Not published yet; the npm package is unchanged.
+
 ## [1.0.3] - 2026-12-03
 
 ### Changed

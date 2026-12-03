@@ -1,0 +1,832 @@
+[
+  {
+    "name": "electron_scaffold_ipc_channel",
+    "description": "Generate complete IPC boilerplate for a new feature: ipcMain handler in the main process, preload bridge function with contextBridge, TypeScript type declarations, and renderer-side usage example. Produces all the files needed for a secure, type-safe IPC channel.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "channelName": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$",
+          "description": "The IPC channel name, e.g. 'get-user-data', 'save-settings', 'open-file-dialog'"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "renderer-to-main",
+            "main-to-renderer",
+            "bidirectional"
+          ],
+          "description": "Communication direction for the channel"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "What this IPC channel does, e.g. 'Fetches user profile from the database'"
+        },
+        "args": {
+          "description": "TypeScript type for the arguments, e.g. '{ userId: string }' or 'string'. Omit for no arguments.",
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^[^`\\r\\n]*$"
+        },
+        "returnType": {
+          "description": "TypeScript type for the return value (renderer-to-main only), e.g. '{ name: string; email: string }'. Omit for void.",
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^[^`\\r\\n]*$"
+        },
+        "apiNamespace": {
+          "description": "The namespace on window.electronAPI to group this under, e.g. 'users', 'settings'. Defaults to 'api'.",
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z_$][\\w$]*$"
+        }
+      },
+      "required": [
+        "channelName",
+        "direction",
+        "description"
+      ]
+    },
+    "annotations": {
+      "title": "Scaffold IPC channel",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_generate_preload_bridge",
+    "description": "Generate a complete, secure preload.ts with contextBridge.exposeInMainWorld for multiple API methods. Produces the preload script, TypeScript declarations for window.electronAPI, and security best practices. Use this when you need to expose several main-process APIs to the renderer at once.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "methods": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 200,
+                "pattern": "^[a-zA-Z_$][\\w$]*$",
+                "description": "Method name exposed to renderer, e.g. 'openFile', 'saveSettings'"
+              },
+              "channel": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "IPC channel name, e.g. 'open-file', 'save-settings'"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "invoke",
+                  "send",
+                  "on"
+                ],
+                "description": "'invoke' for request/response (ipcRenderer.invoke), 'send' for fire-and-forget (ipcRenderer.send), 'on' for listening to main process events"
+              },
+              "args": {
+                "description": "TypeScript type for arguments, e.g. '{ path: string }'",
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^[^`\\r\\n]*$"
+              },
+              "returnType": {
+                "description": "TypeScript return type (invoke only), e.g. 'string[]'",
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^[^`\\r\\n]*$"
+              },
+              "description": {
+                "description": "What this method does",
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "name",
+              "channel",
+              "type"
+            ]
+          },
+          "description": "Array of methods to expose through the preload bridge"
+        },
+        "namespace": {
+          "description": "The property name on window, e.g. 'electronAPI'. Defaults to 'electronAPI'.",
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z_$][\\w$]*$"
+        }
+      },
+      "required": [
+        "methods"
+      ]
+    },
+    "annotations": {
+      "title": "Generate preload bridge",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_audit_ipc_security",
+    "description": "Analyze preload script and main process IPC code for security issues. Checks for: raw ipcRenderer exposure, missing sender validation, synchronous IPC usage, listener memory leaks, prototype pollution via contextBridge, and insecure channel patterns. Provide the actual code content to analyze.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "preloadCode": {
+          "description": "Content of the preload script (preload.ts/js) to analyze",
+          "type": "string",
+          "maxLength": 500000
+        },
+        "mainCode": {
+          "description": "Content of the main process IPC handler code to analyze",
+          "type": "string",
+          "maxLength": 500000
+        },
+        "rendererCode": {
+          "description": "Content of renderer code that uses IPC, to check for anti-patterns",
+          "type": "string",
+          "maxLength": 500000
+        }
+      }
+    },
+    "annotations": {
+      "title": "Audit IPC security",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_generate_window_manager",
+    "description": "Generate multi-window management boilerplate for Electron apps. Creates a WindowManager class that handles window lifecycle, inter-window communication, window state persistence, and proper cleanup. Supports common patterns like main + child windows, modal dialogs, and detached panels.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "windows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][\\w-]*$",
+                "description": "Unique window identifier, e.g. 'main', 'settings', 'about'"
+              },
+              "title": {
+                "type": "string",
+                "description": "Window title"
+              },
+              "width": {
+                "description": "Window width in pixels (default 800)",
+                "type": "number"
+              },
+              "height": {
+                "description": "Window height in pixels (default 600)",
+                "type": "number"
+              },
+              "type": {
+                "description": "Window type: normal (default), modal (blocks parent), or panel (always-on-top utility)",
+                "type": "string",
+                "enum": [
+                  "normal",
+                  "modal",
+                  "panel"
+                ]
+              },
+              "url": {
+                "description": "URL or file path to load, e.g. '/settings.html' or '/index.html#/settings'",
+                "type": "string",
+                "pattern": "^[^\"`\\\\$\\n\\r\\u2028\\u2029]*$"
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ]
+          },
+          "description": "Windows to manage"
+        },
+        "persistState": {
+          "description": "Whether to persist window positions/sizes across restarts (default true)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "windows"
+      ]
+    },
+    "annotations": {
+      "title": "Generate window manager",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_explain_process_model",
+    "description": "Get a clear, version-aware explanation of Electron's multi-process architecture. Covers the main process, renderer processes, preload scripts, utility processes, contextBridge, and how they interact. Useful for understanding the mental model before building features.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string",
+          "enum": [
+            "overview",
+            "main-process",
+            "renderer-process",
+            "preload-scripts",
+            "context-isolation",
+            "sandbox",
+            "utility-process",
+            "ipc-patterns"
+          ],
+          "description": "Which aspect of the process model to explain"
+        },
+        "electronVersion": {
+          "description": "Target Electron version for version-specific guidance (e.g. '28', '33', '45'). Defaults to latest.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic"
+      ]
+    },
+    "annotations": {
+      "title": "Explain Electron process model",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_audit_security",
+    "description": "Audit an Electron app against the official security checklist. Covers 19 of the items that can be detected from static inputs (BrowserWindow configuration, main process code, package.json, preload, HTML): HTTPS-only content, nodeIntegration, contextIsolation, sandbox, webSecurity, CSP, allowRunningInsecureContent, experimentalFeatures, enableBlinkFeatures, raw ipcRenderer exposure, direct window assignment, @electron/remote, supported Electron version, shell.openExternal validation, file:// usage, <webview> tag, will-navigate handler, setWindowOpenHandler, and IPC sender validation. The remaining checklist items (session permissions, fuse configuration) require runtime / packaging context and are flagged in the report's footer.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "browserWindowConfig": {
+          "description": "BrowserWindow constructor options as a JSON string or code snippet",
+          "type": "string",
+          "maxLength": 500000
+        },
+        "mainCode": {
+          "description": "Main process code -- used to detect non-HTTPS URLs in loadURL/loadFile calls",
+          "type": "string",
+          "maxLength": 500000
+        },
+        "packageJson": {
+          "description": "Content of package.json to check Electron version and dependencies",
+          "type": "string",
+          "maxLength": 500000
+        },
+        "preloadCode": {
+          "description": "Content of the preload script",
+          "type": "string",
+          "maxLength": 500000
+        },
+        "htmlContent": {
+          "description": "Content of the main HTML file to check CSP meta tags",
+          "type": "string",
+          "maxLength": 500000
+        },
+        "electronVersion": {
+          "description": "Electron major version if not in package.json (e.g. '45')",
+          "type": "string",
+          "maxLength": 20
+        }
+      }
+    },
+    "annotations": {
+      "title": "Audit app security",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_configure_fuses",
+    "description": "Generate @electron/fuses configuration to harden your Electron app. Fuses are compile-time toggles that disable dangerous Electron features (like ELECTRON_RUN_AS_NODE, NODE_OPTIONS) and cannot be re-enabled by end users. Essential for production apps.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "recommended",
+            "strict",
+            "custom"
+          ],
+          "description": "'recommended' for sensible defaults, 'strict' for maximum security, 'custom' to specify each fuse individually"
+        },
+        "customFuses": {
+          "description": "Individual fuse settings (only for 'custom' level)",
+          "type": "object",
+          "properties": {
+            "runAsNode": {
+              "description": "Allow ELECTRON_RUN_AS_NODE env var (default: disable)",
+              "type": "boolean"
+            },
+            "cookieEncryption": {
+              "description": "Encrypt cookies at rest (default: enable)",
+              "type": "boolean"
+            },
+            "nodeOptions": {
+              "description": "Allow NODE_OPTIONS env var (default: disable)",
+              "type": "boolean"
+            },
+            "nodeCliInspect": {
+              "description": "Allow --inspect CLI flag (default: disable)",
+              "type": "boolean"
+            },
+            "embeddedAsarIntegrity": {
+              "description": "Validate ASAR integrity (default: enable)",
+              "type": "boolean"
+            },
+            "onlyLoadAppFromAsar": {
+              "description": "Only load app from ASAR archive (default: enable)",
+              "type": "boolean"
+            },
+            "loadBrowserProcessSpecificV8Snapshot": {
+              "description": "Use browser-specific V8 snapshot (default: disable)",
+              "type": "boolean"
+            },
+            "grantFileProtocolExtraPrivileges": {
+              "description": "Grant file:// protocol extra privileges (default: disable)",
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "required": [
+        "level"
+      ]
+    },
+    "annotations": {
+      "title": "Configure Electron fuses",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_configure_csp",
+    "description": "Generate a Content Security Policy for an Electron app. Accounts for the bundler (Vite, webpack), framework (React, Vue, Svelte), and whether dev-mode exceptions are needed. Returns both meta-tag and session.webRequest approaches.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "bundler": {
+          "description": "Bundler used (affects script-src for HMR in dev mode). Defaults to 'vite'.",
+          "type": "string",
+          "enum": [
+            "vite",
+            "webpack",
+            "none"
+          ]
+        },
+        "needsInlineStyles": {
+          "description": "Whether inline styles are required (e.g. CSS-in-JS). Defaults to false.",
+          "type": "boolean"
+        },
+        "needsEval": {
+          "description": "Whether eval() is needed (some template compilers). Defaults to false.",
+          "type": "boolean"
+        },
+        "externalConnections": {
+          "description": "External origins the app connects to, e.g. ['https://api.example.com', 'wss://ws.example.com']",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s;'\"]+$"
+          }
+        },
+        "externalImages": {
+          "description": "External origins for images, e.g. ['https://cdn.example.com']",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s;'\"]+$"
+          }
+        }
+      }
+    },
+    "annotations": {
+      "title": "Configure Content Security Policy",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_lint_security",
+    "description": "Static analysis of Electron code for dangerous patterns: shell.openExternal with user input, @electron/remote usage, disabled webSecurity, missing navigation restrictions, unrestricted window creation, and other OWASP-style vulnerabilities specific to Electron.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "maxLength": 500000,
+          "description": "Source code to analyze (main process, preload, or renderer)"
+        },
+        "fileType": {
+          "description": "Which process this code runs in. Helps scope the analysis. Defaults to 'main'.",
+          "type": "string",
+          "enum": [
+            "main",
+            "preload",
+            "renderer"
+          ]
+        }
+      },
+      "required": [
+        "code"
+      ]
+    },
+    "annotations": {
+      "title": "Lint for security issues",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_diagnose_build_error",
+    "description": "Diagnose Electron build/packaging errors from electron-builder, electron-forge, or electron-packager output. Identifies common failures: code signing errors, native module rebuild issues, ASAR packaging problems, missing platform-specific configuration, and __dirname path resolution bugs.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "errorOutput": {
+          "type": "string",
+          "maxLength": 500000,
+          "description": "The build error output (stderr/stdout) to diagnose"
+        },
+        "buildTool": {
+          "description": "Which build tool produced the error. Defaults to 'unknown' (auto-detect).",
+          "type": "string",
+          "enum": [
+            "electron-builder",
+            "electron-forge",
+            "electron-packager",
+            "unknown"
+          ]
+        },
+        "platform": {
+          "description": "Target platform. Defaults to 'unknown' (auto-detect).",
+          "type": "string",
+          "enum": [
+            "win32",
+            "darwin",
+            "linux",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "errorOutput"
+      ]
+    },
+    "annotations": {
+      "title": "Diagnose build error",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_configure_auto_update",
+    "description": "Generate complete auto-update configuration using electron-updater. Produces main process setup, update event handling, renderer notification UI code, and platform-specific signing requirements. Supports GitHub releases, S3, and generic HTTP update servers.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "github",
+            "s3",
+            "generic"
+          ],
+          "description": "Update distribution method: 'github' (GitHub Releases), 's3' (AWS S3), 'generic' (any HTTP server)"
+        },
+        "githubOwner": {
+          "description": "GitHub owner (for 'github' provider)",
+          "type": "string"
+        },
+        "githubRepo": {
+          "description": "GitHub repo name (for 'github' provider)",
+          "type": "string"
+        },
+        "s3Bucket": {
+          "description": "S3 bucket name (for 's3' provider)",
+          "type": "string"
+        },
+        "genericUrl": {
+          "description": "Base URL for updates (for 'generic' provider)",
+          "type": "string"
+        },
+        "autoDownload": {
+          "description": "Automatically download updates (default true)",
+          "type": "boolean"
+        },
+        "autoInstallOnQuit": {
+          "description": "Install update on app quit (default true)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "provider"
+      ]
+    },
+    "annotations": {
+      "title": "Configure auto-update",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_configure_deep_linking",
+    "description": "Generate complete custom protocol / deep linking setup for Electron. Produces protocol registration, URL handling in both single-instance and multi-instance modes, platform-specific configuration (macOS Info.plist, Windows registry, Linux .desktop), and electron-builder/forge config.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*(?::\\/\\/.*)?$",
+          "description": "Custom protocol scheme, e.g. 'myapp' (will handle myapp:// URLs)"
+        },
+        "singleInstance": {
+          "description": "Enforce single instance -- new URLs focus the existing window (default true)",
+          "type": "boolean"
+        },
+        "routes": {
+          "description": "Routes to handle within the protocol",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "URL path pattern, e.g. '/settings', '/file/*'"
+              },
+              "description": {
+                "type": "string",
+                "description": "What this route does"
+              }
+            },
+            "required": [
+              "path",
+              "description"
+            ]
+          }
+        }
+      },
+      "required": [
+        "protocol"
+      ]
+    },
+    "annotations": {
+      "title": "Configure deep linking",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_scaffold_project",
+    "description": "Generate a complete, secure, modern Electron project scaffold. Includes proper process separation, TypeScript configuration, framework integration, build tooling, security defaults, and an example IPC channel. Produces a full project structure ready to develop.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$",
+          "description": "Project name (lowercase, hyphens ok), e.g. 'my-electron-app'"
+        },
+        "framework": {
+          "description": "Frontend framework. Defaults to 'react'.",
+          "type": "string",
+          "enum": [
+            "react",
+            "vue",
+            "svelte",
+            "vanilla"
+          ]
+        },
+        "buildTool": {
+          "description": "Build tool. Defaults to 'electron-vite'.",
+          "type": "string",
+          "enum": [
+            "electron-forge",
+            "electron-vite",
+            "electron-builder"
+          ]
+        },
+        "features": {
+          "description": "Optional features to include",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "auto-update",
+              "tray",
+              "deep-linking",
+              "multi-window"
+            ]
+          }
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "annotations": {
+      "title": "Scaffold Electron project",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_migrate_version",
+    "description": "Generate a migration checklist for upgrading between Electron versions. Lists all breaking changes, deprecated APIs, and required code modifications between the current and target versions.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "currentVersion": {
+          "type": "integer",
+          "minimum": 28,
+          "maximum": 45,
+          "description": "Current Electron major version (e.g. 28)"
+        },
+        "targetVersion": {
+          "type": "integer",
+          "minimum": 28,
+          "maximum": 45,
+          "description": "Target Electron major version (e.g. 45)"
+        }
+      },
+      "required": [
+        "currentVersion",
+        "targetVersion"
+      ]
+    },
+    "annotations": {
+      "title": "Migrate Electron version",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_check_deprecated_apis",
+    "description": "Scan code for usage of deprecated or removed Electron APIs. Returns a list of deprecated APIs found with their replacements and the version they were deprecated/removed in.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "maxLength": 500000,
+          "description": "Source code to scan for deprecated API usage"
+        },
+        "electronVersion": {
+          "description": "Current Electron major version to determine what's deprecated (default: 45)",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "code"
+      ]
+    },
+    "annotations": {
+      "title": "Check for deprecated APIs",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_audit_performance",
+    "description": "Analyze Electron app code for 7 official performance anti-patterns: eager module loading, synchronous main-process operations, excessive BrowserWindows at startup, unnecessary polyfills, CDN-loaded assets, heavy preload scripts, and unbundled dependencies. Returns specific fixes.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "mainCode": {
+          "description": "Main process code to analyze",
+          "type": "string",
+          "maxLength": 500000
+        },
+        "rendererCode": {
+          "description": "Renderer process code to analyze",
+          "type": "string",
+          "maxLength": 500000
+        },
+        "preloadCode": {
+          "description": "Preload script code to analyze",
+          "type": "string",
+          "maxLength": 500000
+        },
+        "packageJson": {
+          "description": "package.json content to check for bundling and dependencies",
+          "type": "string",
+          "maxLength": 500000
+        }
+      }
+    },
+    "annotations": {
+      "title": "Audit performance",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_explain_concept",
+    "description": "Get a clear, authoritative explanation of an Electron concept. Counters outdated tutorial content with accurate, version-aware information. Covers: process model, context isolation, sandbox, IPC, ASAR, fuses, code signing, and build tool comparison.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {
+        "concept": {
+          "type": "string",
+          "enum": [
+            "process-model",
+            "context-isolation",
+            "sandbox",
+            "ipc",
+            "asar",
+            "fuses",
+            "code-signing",
+            "electron-forge-vs-electron-builder"
+          ],
+          "description": "The Electron concept to explain"
+        }
+      },
+      "required": [
+        "concept"
+      ]
+    },
+    "annotations": {
+      "title": "Explain Electron concept",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "electron_knowledge_version",
+    "description": "Return metadata about the embedded Electron knowledge used by this MCP's analysis tools -- the date it was last verified against official Electron docs, the current Electron stable version at that time, and the supported version range for migration/deprecation checks. Call this when you need to know whether the advice from other tools is current.",
+    "inputSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "title": "Get embedded-knowledge version",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  }
+]

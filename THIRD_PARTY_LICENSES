@@ -25,7 +25,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ===============================================================================
-Knowledge tools: src/knowledge/ (MIT)
+Knowledge tools: src/knowledge/, rust/src/knowledge/ (MIT)
 ===============================================================================
 
 MIT License

@@ -1,0 +1,644 @@
+//! Parity: run the Node server (`node dist/index.js`) and the Rust binary over
+//! stdio, list tools and call every knowledge tool with the same arguments,
+//! and require identical input schemas and identical output text.
+//!
+//! Needs Node and a built `dist/index.js` (`npm ci && npm run build` at the
+//! repo root). Without them the test is skipped, unless `REQUIRE_PARITY` is
+//! set (CI sets it), in which case it fails.
+//!
+//! Differences that are expected and therefore not compared:
+//! - `execution.taskSupport` in each tool definition: the Node SDK adds it;
+//!   rmcp 3.12's `Tool` type has no such field. Name, description,
+//!   inputSchema and annotations are compared exactly.
+//! - Server `instructions`: Node sends the runtime instructions plus the
+//!   knowledge instructions; stage 1 has only the knowledge tools, so the Rust
+//!   server sends the knowledge part alone.
+//! - `isError: false` on success: rmcp writes it, the Node SDK omits it. The
+//!   flag is compared as a boolean.
+//! - Validation errors: both servers return `isError: true` with the same
+//!   `MCP error -32602: Input validation error: Invalid arguments for tool
+//!   <name>:` prefix, but the detail after it is zod's wording in Node and a
+//!   shorter message in Rust (custom zod messages are not in the JSON
+//!   schema). Only the prefix is compared.
+
+use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+struct Client {
+    child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+    next_id: u64,
+}
+
+impl Client {
+    fn spawn(cmd: &str, args: &[&str]) -> Client {
+        let mut child = Command::new(cmd)
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap_or_else(|e| panic!("spawn {cmd}: {e}"));
+        let stdin = child.stdin.take().unwrap();
+        let stdout = BufReader::new(child.stdout.take().unwrap());
+        let mut c = Client {
+            child,
+            stdin,
+            stdout,
+            next_id: 1,
+        };
+        let init = c.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": { "name": "parity", "version": "0" }
+            }),
+        );
+        assert!(init.get("result").is_some(), "initialize failed: {init}");
+        c.send(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+        c
+    }
+
+    fn send(&mut self, msg: Value) {
+        writeln!(self.stdin, "{msg}").unwrap();
+        self.stdin.flush().unwrap();
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Value {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.send(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+        loop {
+            let mut line = String::new();
+            let n = self.stdout.read_line(&mut line).unwrap();
+            assert!(n > 0, "server closed stdout while waiting for {method}");
+            let msg: Value = serde_json::from_str(&line).unwrap();
+            if msg["id"] == id {
+                return msg;
+            }
+        }
+    }
+
+    fn call(&mut self, name: &str, args: &Value) -> (String, bool) {
+        let resp = self.request("tools/call", json!({ "name": name, "arguments": args }));
+        let result = &resp["result"];
+        let text = result["content"][0]["text"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{name}: no text in {resp}"))
+            .to_string();
+        (text, result["isError"].as_bool().unwrap_or(false))
+    }
+}
+
+impl Drop for Client {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn servers() -> Option<(Client, Client)> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let dist = root.join("dist").join("index.js");
+    let node_ok = Command::new("node")
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success());
+    if !dist.exists() || !node_ok {
+        let why = format!(
+            "parity needs node and {} (run `npm ci && npm run build`)",
+            dist.display()
+        );
+        assert!(std::env::var_os("REQUIRE_PARITY").is_none(), "{why}");
+        eprintln!("skipping: {why}");
+        return None;
+    }
+    let node = Client::spawn("node", &[dist.to_str().unwrap()]);
+    let rust = Client::spawn(env!("CARGO_BIN_EXE_electronjs-desktop-mcp-tool"), &[]);
+    Some((node, rust))
+}
+
+const PREFIX: &str = "MCP error -32602: Input validation error: Invalid arguments for tool ";
+
+fn cases() -> Vec<(&'static str, Value)> {
+    let preload_raw = "const { contextBridge, ipcRenderer } = require('electron');\ncontextBridge.exposeInMainWorld('api', { ipcRenderer });\nipcRenderer.on('x', () => {});\nwindow.foo = 1;\nipcRenderer.sendSync('y');";
+    let main_ipc = "const { ipcMain, shell } = require('electron');\nipcMain.handle('open', (e, url) => shell.openExternal(url));\nshell.openExternal(\"https://example.com/a_(b)\");";
+    let bw = "{ nodeIntegration: true, contextIsolation: false, sandbox: false, webSecurity: false, allowRunningInsecureContent: true, experimentalFeatures: true, enableBlinkFeatures: 'X' }";
+    let big_pkg = {
+        let deps: serde_json::Map<String, Value> = (0..25)
+            .map(|i| (format!("dep{i}"), json!("1.0.0")))
+            .collect();
+        json!({ "dependencies": deps, "devDependencies": {} }).to_string()
+    };
+    vec![
+        // electron_scaffold_ipc_channel
+        (
+            "electron_scaffold_ipc_channel",
+            json!({ "channelName": "get-user-data", "direction": "renderer-to-main", "description": "Fetches user\nprofile", "args": "{ userId: string }", "returnType": "{ name: string }", "apiNamespace": "users" }),
+        ),
+        (
+            "electron_scaffold_ipc_channel",
+            json!({ "channelName": "log-event", "direction": "renderer-to-main", "description": "Logs" }),
+        ),
+        (
+            "electron_scaffold_ipc_channel",
+            json!({ "channelName": "data-updated", "direction": "main-to-renderer", "description": "Push", "args": "string" }),
+        ),
+        (
+            "electron_scaffold_ipc_channel",
+            json!({ "channelName": "sync:state", "direction": "bidirectional", "description": "Sync", "returnType": "number" }),
+        ),
+        (
+            "electron_scaffold_ipc_channel",
+            json!({ "channelName": "ping", "direction": "bidirectional", "description": "Ping", "args": "void" }),
+        ),
+        (
+            "electron_scaffold_ipc_channel",
+            json!({ "channelName": "bad name", "direction": "bidirectional", "description": "x" }),
+        ),
+        // electron_generate_preload_bridge
+        (
+            "electron_generate_preload_bridge",
+            json!({ "methods": [
+            { "name": "openFile", "channel": "open-file", "type": "invoke", "args": "{ path: string }", "returnType": "string[]", "description": "Opens\r\na file" },
+            { "name": "log", "channel": "log\"x", "type": "send", "args": "void" },
+            { "name": "onUpdate", "channel": "update", "type": "on" },
+            { "name": "onData", "channel": "data", "type": "on", "args": "number" },
+            { "name": "ping", "channel": "ping", "type": "invoke" }
+        ], "namespace": "bridge" }),
+        ),
+        ("electron_generate_preload_bridge", json!({ "methods": [] })),
+        (
+            "electron_generate_preload_bridge",
+            json!({ "methods": [{ "name": "1bad", "channel": "c", "type": "send" }] }),
+        ),
+        // electron_audit_ipc_security
+        ("electron_audit_ipc_security", json!({})),
+        (
+            "electron_audit_ipc_security",
+            json!({ "preloadCode": preload_raw }),
+        ),
+        (
+            "electron_audit_ipc_security",
+            json!({ "preloadCode": "contextBridge.exposeInMainWorld('api', { get: () => ipcRenderer.invoke('get'), on: (cb) => { const h = (_e, d) => cb(d); ipcRenderer.on('x', h); return () => ipcRenderer.removeListener('x', h); } });\nif (typeof window.api === 'undefined') {}" }),
+        ),
+        (
+            "electron_audit_ipc_security",
+            json!({ "mainCode": main_ipc }),
+        ),
+        (
+            "electron_audit_ipc_security",
+            json!({ "mainCode": "ipcMain.handle('x', (event) => { const u = new URL(event.senderFrame.url); });" }),
+        ),
+        (
+            "electron_audit_ipc_security",
+            json!({ "rendererCode": "import { ipcRenderer } from 'electron';" }),
+        ),
+        (
+            "electron_audit_ipc_security",
+            json!({ "rendererCode": "// import { ipcRenderer } from 'electron';\nwindow.api.go();" }),
+        ),
+        (
+            "electron_audit_ipc_security",
+            json!({ "preloadCode": "const { ipcRenderer } = require('electron'); ipcRenderer.send('x');" }),
+        ),
+        // electron_generate_window_manager
+        (
+            "electron_generate_window_manager",
+            json!({ "windows": [
+            { "id": "main", "title": "Main \"App\"\n" },
+            { "id": "settings", "title": "Settings", "width": 640.5, "height": 0, "type": "modal" },
+            { "id": "tools", "title": "Tools", "type": "panel", "url": "/index.html#/tools" }
+        ] }),
+        ),
+        (
+            "electron_generate_window_manager",
+            json!({ "windows": [{ "id": "dialog", "title": "D", "type": "modal" }], "persistState": false }),
+        ),
+        ("electron_generate_window_manager", json!({ "windows": [] })),
+        (
+            "electron_generate_window_manager",
+            json!({ "windows": [{ "id": "main", "title": "A\u{2028}B\u{2029}C" }] }),
+        ),
+        (
+            "electron_generate_window_manager",
+            json!({ "windows": [{ "id": "x", "title": "x", "url": "a$b" }] }),
+        ),
+        // electron_explain_process_model
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "overview" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "overview", "electronVersion": "11" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "main-process", "electronVersion": "15" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "main-process" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "renderer-process", "electronVersion": "19" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "renderer-process" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "preload-scripts", "electronVersion": "44" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "preload-scripts" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "context-isolation", "electronVersion": "10" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "context-isolation" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "sandbox", "electronVersion": "garbage" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "sandbox", "electronVersion": " 18x" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "utility-process", "electronVersion": "23" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "utility-process" }),
+        ),
+        (
+            "electron_explain_process_model",
+            json!({ "topic": "ipc-patterns" }),
+        ),
+        // electron_audit_security
+        ("electron_audit_security", json!({})),
+        (
+            "electron_audit_security",
+            json!({ "browserWindowConfig": bw, "electronVersion": "4" }),
+        ),
+        (
+            "electron_audit_security",
+            json!({ "browserWindowConfig": "{ contextIsolation: true }" }),
+        ),
+        (
+            "electron_audit_security",
+            json!({ "mainCode": "const win = new BrowserWindow({});\nwin.loadURL('http://example.com');\nwin.loadURL('http://localhost:5173');\nshell.openExternal(url);\nwin.loadURL('file:///x');\nipcMain.handle('a', () => {});\nsession.defaultSession.webRequest.onHeadersReceived(() => {});\nconst h = { 'Content-Security-Policy': 'x' };" }),
+        ),
+        (
+            "electron_audit_security",
+            json!({ "mainCode": "const win = new BaseWindow();\nwin.webContents.on('will-navigate', () => {});\nwin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));\nshell.openExternal('https://example.com');\nipcMain.on('a', (e) => e.senderFrame.origin);" }),
+        ),
+        (
+            "electron_audit_security",
+            json!({ "packageJson": "{ \"devDependencies\": { \"electron\": \"^30.1.0\" } }" }),
+        ),
+        (
+            "electron_audit_security",
+            json!({ "packageJson": "{ \"devDependencies\": { \"electron\": \"45.0.0\" } }", "electronVersion": "99999999999999999999999" }),
+        ),
+        ("electron_audit_security", json!({ "packageJson": "{}" })),
+        (
+            "electron_audit_security",
+            json!({ "preloadCode": preload_raw }),
+        ),
+        (
+            "electron_audit_security",
+            json!({ "preloadCode": "const remote = require('@electron/remote');\nglobalThis.x = 2;" }),
+        ),
+        (
+            "electron_audit_security",
+            json!({ "htmlContent": "<html><!-- <meta http-equiv=\"Content-Security-Policy\"> --><webview src=\"x\"></webview></html>" }),
+        ),
+        (
+            "electron_audit_security",
+            json!({ "htmlContent": "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'unsafe-inline' 'unsafe-eval'\">" }),
+        ),
+        (
+            "electron_audit_security",
+            json!({ "htmlContent": "<meta http-equiv=\"content-security-policy\" content=\"style-src 'unsafe-inline'\">" }),
+        ),
+        (
+            "electron_audit_security",
+            json!({ "htmlContent": "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'\">" }),
+        ),
+        // electron_configure_fuses
+        (
+            "electron_configure_fuses",
+            json!({ "level": "recommended" }),
+        ),
+        ("electron_configure_fuses", json!({ "level": "strict" })),
+        (
+            "electron_configure_fuses",
+            json!({ "level": "custom", "customFuses": { "runAsNode": true, "cookieEncryption": false, "nodeOptions": true, "nodeCliInspect": true, "embeddedAsarIntegrity": false, "onlyLoadAppFromAsar": false, "loadBrowserProcessSpecificV8Snapshot": true, "grantFileProtocolExtraPrivileges": true } }),
+        ),
+        ("electron_configure_fuses", json!({ "level": "custom" })),
+        // electron_configure_csp
+        ("electron_configure_csp", json!({})),
+        (
+            "electron_configure_csp",
+            json!({ "bundler": "webpack", "needsEval": true, "needsInlineStyles": true, "externalConnections": ["https://api.example.com", "wss://ws.example.com"], "externalImages": ["https://cdn.example.com"] }),
+        ),
+        (
+            "electron_configure_csp",
+            json!({ "bundler": "none", "needsInlineStyles": false }),
+        ),
+        ("electron_configure_csp", json!({ "bundler": "none" })),
+        (
+            "electron_configure_csp",
+            json!({ "externalConnections": ["https://a.b; script-src *"] }),
+        ),
+        // electron_lint_security
+        (
+            "electron_lint_security",
+            json!({ "code": "eval(x); el.innerHTML = y; shell.openExternal(u); const w = new BrowserWindow(); require('@electron/remote');" }),
+        ),
+        (
+            "electron_lint_security",
+            json!({ "code": "// eval(x)\nconst s = \"eval(x) and .innerHTML = 1\";" }),
+        ),
+        (
+            "electron_lint_security",
+            json!({ "code": "import { ipcRenderer } from 'electron'; const fs = require('fs');", "fileType": "renderer" }),
+        ),
+        (
+            "electron_lint_security",
+            json!({ "code": "contextBridge.exposeInMainWorld('electron', require('electron'));", "fileType": "preload" }),
+        ),
+        (
+            "electron_lint_security",
+            json!({ "code": "const x = 1;", "fileType": "preload" }),
+        ),
+        (
+            "electron_lint_security",
+            json!({ "code": "<div dangerouslySetInnerHTML={x} />", "fileType": "renderer" }),
+        ),
+        // electron_diagnose_build_error
+        (
+            "electron_diagnose_build_error",
+            json!({ "errorOutput": "codesign failed: no signing identity found. notarytool error. signtool.exe failed" }),
+        ),
+        (
+            "electron_diagnose_build_error",
+            json!({ "errorOutput": "codesign failed: no signing identity found. signtool.exe failed", "platform": "win32", "buildTool": "electron-builder" }),
+        ),
+        (
+            "electron_diagnose_build_error",
+            json!({ "errorOutput": "gyp ERR! node-gyp rebuild failed. NODE_MODULE_VERSION 115 was compiled against a different Node.js version" }),
+        ),
+        (
+            "electron_diagnose_build_error",
+            json!({ "errorOutput": "Error: ENOENT: no such file, open '/Applications/My.app/Contents/Resources/app.asar/x'" }),
+        ),
+        (
+            "electron_diagnose_build_error",
+            json!({ "errorOutput": "Cannot find module 'x'\n    at C:\\Users\\u\\AppData\\Local\\Programs\\app\\x.js" }),
+        ),
+        (
+            "electron_diagnose_build_error",
+            json!({ "errorOutput": "Squirrel: starting up\nMODULE_NOT_FOUND" }),
+        ),
+        (
+            "electron_diagnose_build_error",
+            json!({ "errorOutput": "squirrel-helpers MODULE_NOT_FOUND" }),
+        ),
+        (
+            "electron_diagnose_build_error",
+            json!({ "errorOutput": "EPERM: operation not permitted; icon.ico invalid" }),
+        ),
+        (
+            "electron_diagnose_build_error",
+            json!({ "errorOutput": "something odd", "platform": "darwin" }),
+        ),
+        (
+            "electron_diagnose_build_error",
+            json!({ "errorOutput": "/tmp/.mount_abc123/resources ENOENT" }),
+        ),
+        // electron_configure_auto_update
+        (
+            "electron_configure_auto_update",
+            json!({ "provider": "github", "githubOwner": "acme\"co", "githubRepo": "desktop" }),
+        ),
+        (
+            "electron_configure_auto_update",
+            json!({ "provider": "github" }),
+        ),
+        (
+            "electron_configure_auto_update",
+            json!({ "provider": "s3", "s3Bucket": "bucket", "autoDownload": false, "autoInstallOnQuit": false }),
+        ),
+        (
+            "electron_configure_auto_update",
+            json!({ "provider": "generic" }),
+        ),
+        // electron_configure_deep_linking
+        (
+            "electron_configure_deep_linking",
+            json!({ "protocol": "MyApp://ignored/path" }),
+        ),
+        (
+            "electron_configure_deep_linking",
+            json!({ "protocol": "myapp", "singleInstance": false, "routes": [
+            { "path": "/settings", "description": "Open settings" },
+            { "path": "/file/*", "description": "Open\na file" }
+        ] }),
+        ),
+        (
+            "electron_configure_deep_linking",
+            json!({ "protocol": "myapp", "routes": [] }),
+        ),
+        (
+            "electron_configure_deep_linking",
+            json!({ "protocol": "1bad" }),
+        ),
+        // electron_scaffold_project
+        ("electron_scaffold_project", json!({ "name": "my-app" })),
+        (
+            "electron_scaffold_project",
+            json!({ "name": "forge-app", "framework": "react", "buildTool": "electron-forge", "features": ["tray", "auto-update"] }),
+        ),
+        (
+            "electron_scaffold_project",
+            json!({ "name": "vue-app", "framework": "vue", "buildTool": "electron-forge", "features": ["deep-linking"] }),
+        ),
+        (
+            "electron_scaffold_project",
+            json!({ "name": "svelte.app", "framework": "svelte", "buildTool": "electron-builder", "features": ["tray"] }),
+        ),
+        ("electron_scaffold_project", json!({ "name": "Bad Name" })),
+        // electron_migrate_version
+        (
+            "electron_migrate_version",
+            json!({ "currentVersion": 28, "targetVersion": 45 }),
+        ),
+        (
+            "electron_migrate_version",
+            json!({ "currentVersion": 40, "targetVersion": 40 }),
+        ),
+        (
+            "electron_migrate_version",
+            json!({ "currentVersion": 33, "targetVersion": 34 }),
+        ),
+        (
+            "electron_migrate_version",
+            json!({ "currentVersion": 43, "targetVersion": 44 }),
+        ),
+        (
+            "electron_migrate_version",
+            json!({ "currentVersion": 27, "targetVersion": 45 }),
+        ),
+        (
+            "electron_migrate_version",
+            json!({ "currentVersion": 30.5, "targetVersion": 45 }),
+        ),
+        // electron_check_deprecated_apis
+        (
+            "electron_check_deprecated_apis",
+            json!({ "code": "new BrowserView(); ipcRenderer.sendTo(1); wc.getPrinters(); require('@electron/remote'); win.on('new-window', f); clipboard.readHTML(); nativeImage.createFromNamedImage('x', [1]); app.isUnityRunning(); contentTracing.enableHeapProfiling(); safeStorage.encryptString('x'); session.loadExtension(p); app.runningUnderARM64Translation; systemPreferences.isInvertedColorScheme(); systemPreferences.isHighContrastColorScheme(); win.setTrafficLightPosition(p);" }),
+        ),
+        (
+            "electron_check_deprecated_apis",
+            json!({ "code": "session.loadExtension(p); new BrowserView();", "electronVersion": 30 }),
+        ),
+        (
+            "electron_check_deprecated_apis",
+            json!({ "code": "session.loadExtension(p);", "electronVersion": 0 }),
+        ),
+        (
+            "electron_check_deprecated_apis",
+            json!({ "code": "const x = 1;" }),
+        ),
+        // electron_audit_performance
+        ("electron_audit_performance", json!({})),
+        (
+            "electron_audit_performance",
+            json!({ "mainCode": "import sharp from \"sharp\";\nconst db = require('better-sqlite3');\nfunction f() {\n  const p = require('puppeteer');\n}\nfs.readFileSync('x'); execSync('y');\nnew BrowserWindow(); new BrowserWindow(); new BrowserWindow();" }),
+        ),
+        (
+            "electron_audit_performance",
+            json!({ "rendererCode": "import 'core-js/stable';\nrequire(\"whatwg-fetch\");\n// import 'unfetch'\nconst s = 'https://cdn.example.com/x.js';" }),
+        ),
+        (
+            "electron_audit_performance",
+            json!({ "preloadCode": "import a from 'a';\nimport b from 'b';\nimport c from 'c';\nimport d from 'd';\nimport e from 'e';\nimport f from 'f';\nimport g from 'g';\nimport h from 'h';\nimport i from 'i';\nimport j from 'j';\nimport k from 'k';" }),
+        ),
+        (
+            "electron_audit_performance",
+            json!({ "packageJson": big_pkg }),
+        ),
+        (
+            "electron_audit_performance",
+            json!({ "packageJson": "not json" }),
+        ),
+        (
+            "electron_audit_performance",
+            json!({ "packageJson": "null" }),
+        ),
+        (
+            "electron_audit_performance",
+            json!({ "mainCode": "const x = 1;" }),
+        ),
+        // electron_explain_concept
+        (
+            "electron_explain_concept",
+            json!({ "concept": "process-model" }),
+        ),
+        (
+            "electron_explain_concept",
+            json!({ "concept": "context-isolation" }),
+        ),
+        ("electron_explain_concept", json!({ "concept": "sandbox" })),
+        ("electron_explain_concept", json!({ "concept": "ipc" })),
+        ("electron_explain_concept", json!({ "concept": "asar" })),
+        ("electron_explain_concept", json!({ "concept": "fuses" })),
+        (
+            "electron_explain_concept",
+            json!({ "concept": "code-signing" }),
+        ),
+        (
+            "electron_explain_concept",
+            json!({ "concept": "electron-forge-vs-electron-builder" }),
+        ),
+        ("electron_explain_concept", json!({ "concept": "nope" })),
+        ("electron_explain_concept", json!({})),
+        // electron_knowledge_version
+        ("electron_knowledge_version", json!({})),
+        ("electron_knowledge_version", json!({ "ignored": true })),
+    ]
+}
+
+#[test]
+fn rust_server_matches_node_server() {
+    let Some((mut node, mut rust)) = servers() else {
+        return;
+    };
+
+    let node_tools = node.request("tools/list", json!({}))["result"]["tools"].clone();
+    let rust_tools = rust.request("tools/list", json!({}))["result"]["tools"].clone();
+    let rust_tools = rust_tools.as_array().unwrap();
+    assert_eq!(rust_tools.len(), 18, "the Rust server lists 18 tools");
+    for rt in rust_tools {
+        let name = rt["name"].as_str().unwrap();
+        let nt = node_tools
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["name"] == name)
+            .unwrap_or_else(|| panic!("Node does not list {name}"));
+        for field in ["description", "inputSchema", "annotations"] {
+            assert_eq!(rt[field], nt[field], "{name}: {field} differs");
+        }
+    }
+    let knowledge_in_node = node_tools
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|t| rust_tools.iter().any(|r| r["name"] == t["name"]))
+        .count();
+    assert_eq!(knowledge_in_node, 18);
+
+    let mut called = std::collections::HashSet::new();
+    for (name, args) in cases() {
+        called.insert(name);
+        let (nt, ne) = node.call(name, &args);
+        let (rt, re) = rust.call(name, &args);
+        assert_eq!(
+            ne, re,
+            "{name} {args}: isError differs\nnode: {nt}\nrust: {rt}"
+        );
+        if ne && nt.starts_with(PREFIX) {
+            let want = format!("{PREFIX}{name}:");
+            assert!(
+                nt.starts_with(&want) && rt.starts_with(&want),
+                "{name} {args}\nnode: {nt}\nrust: {rt}"
+            );
+            continue;
+        }
+        assert_eq!(nt, rt, "{name} {args}: output differs");
+    }
+    for t in rust_tools {
+        assert!(
+            called.contains(t["name"].as_str().unwrap()),
+            "no parity case for {}",
+            t["name"]
+        );
+    }
+}

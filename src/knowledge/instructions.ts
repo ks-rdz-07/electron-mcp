@@ -1,7 +1,7 @@
 /**
  * The MCP `instructions` string this server sends in its initialize result.
  *
- * Hosts such as Yaw MCP render it once per session (capped at 2000 bytes), so
+ * Some MCP hosts render it once per session (capped at 2000 bytes), so
  * it is routing guidance only: which tool family answers which kind of
  * question, and that every tool is pure over its arguments. Plain ASCII, kept
  * well under the cap; src/instructions.test.ts pins both.
