@@ -612,3 +612,289 @@ fn stage3(c: &mut Client, pid: &str) {
 fn dirs_home() -> PathBuf {
     PathBuf::from(std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap())
 }
+
+/// The main-process tools, prompts and resources (stage 5), in their own
+/// server and app so they do not depend on the page tools' run.
+#[test]
+fn drives_the_main_process_tools() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    if !electron_ready(&root) {
+        let why = "e2e needs the Electron binary (npm ci && node node_modules/electron/install.js)";
+        assert!(std::env::var_os("REQUIRE_E2E").is_none(), "{why}");
+        eprintln!("skipping: {why}");
+        return;
+    }
+    let fixture = root
+        .join("test")
+        .join("fixtures")
+        .join("minimal-electron-app");
+    let out_dir = std::env::temp_dir().join(format!("emcp-rust-e2e5-{}", std::process::id()));
+    std::fs::create_dir_all(&out_dir).unwrap();
+    // SAFETY: set before the server starts so it inherits it; the tests run one at a time.
+    unsafe { std::env::set_var("ELECTRON_MCP_E2E_SECRET", "e2e-pw-42") };
+    let mut c = Client::spawn();
+    stage5(&mut c, &out_dir, &fixture);
+    let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+/// Main-process tools, prompts and resources on a second app started with
+/// `inspectMain` (kept apart from the first so --inspect cannot disturb its screenshots).
+fn stage5(c: &mut Client, out_dir: &std::path::Path, fixture: &std::path::Path) {
+    let main = |c: &mut Client, expr: &str| -> Value {
+        let v = c.ok("evaluate_main", json!({ "expression": expr }));
+        v["result"]["result"]["value"].clone()
+    };
+    let started = c.ok(
+        "start_app",
+        json!({ "appPath": fixture, "inspectMain": true }),
+    );
+    let pid = started["id"].as_str().unwrap().to_string();
+    c.ok(
+        "wait_for",
+        json!({ "processId": pid, "selector": "#go", "timeoutMs": 20000 }),
+    );
+
+    // A resolved secret is masked from here on in every output.
+    c.ok(
+        "type_text",
+        json!({ "selector": "#name", "text": "{{secret:ELECTRON_MCP_E2E_SECRET}}", "clear": true }),
+    );
+
+    assert_eq!(main(c, "1 + 1"), 2);
+    // The app must not inherit the server's secrets.
+    assert_eq!(
+        main(c, "typeof process.env.ELECTRON_MCP_E2E_SECRET"),
+        "undefined"
+    );
+
+    let state = c.ok("main_state", json!({}));
+    assert_eq!(
+        state["main"]["app"]["name"], "minimal-electron-app",
+        "{state}"
+    );
+    assert_eq!(state["main"]["windows"].as_array().unwrap().len(), 1);
+    let topo = c.ok("webcontents_topology", json!({}));
+    assert_eq!(topo["links"].as_array().unwrap().len(), 1, "{topo}");
+    let health = c.ok("get_process_health", json!({}));
+    assert_eq!(health["status"], "healthy", "{health}");
+    assert_eq!(health["windows"][0]["responsive"], true);
+
+    let audit = c.ok("electron_security_audit", json!({}));
+    assert_eq!(audit["webContentsCount"], 1, "{audit}");
+    assert!(audit["findings"].as_array().unwrap().len() >= 7);
+
+    // IPC: tap, invoke, log, schema, fuzz.
+    let tap = c.ok("ipc_tap", json!({}));
+    assert_eq!(tap["ok"], true, "{tap}");
+    let echoed = c.ok(
+        "ipc_invoke",
+        json!({ "channel": "fixture:echo", "args": ["hi", 2] }),
+    );
+    assert_eq!(echoed["result"], "hi", "{echoed}");
+    let missing = c.err("ipc_invoke", json!({ "channel": "fixture:none" }));
+    assert!(
+        missing
+            .starts_with("No IPC handle or event listener registered for channel \"fixture:none\""),
+        "{missing}"
+    );
+    main(
+        c,
+        "process.mainModule.require('electron').BrowserWindow.getAllWindows()[0].webContents.send('fixture:ping', 'x', 'e2e-pw-42'), 1",
+    );
+    let log = c.ok("get_ipc_log", json!({}));
+    let entry = &log["entries"][0];
+    assert_eq!(entry["channel"], "fixture:ping", "{log}");
+    assert_eq!(entry["direction"], "main->renderer");
+    assert!(
+        !log.to_string().contains("e2e-pw-42"),
+        "secret leaked: {log}"
+    );
+    let schema = c.ok("ipc_schema_inference", json!({}));
+    assert_eq!(
+        schema["channels"]["fixture:ping"]["typescriptSignature"],
+        "(arg0: string, arg1: string) => void",
+        "{schema}"
+    );
+    let before = main(c, "global.__FIXTURE_ECHO_CALLS__").as_u64().unwrap();
+    let fuzz = c.ok(
+        "ipc_fuzz_and_verify",
+        json!({ "channels": ["fixture:echo"], "iterations": 2 }),
+    );
+    assert_eq!(fuzz["totalProbes"], 2, "{fuzz}");
+    assert_eq!(fuzz["status"], "hardened");
+    assert_eq!(
+        main(c, "global.__FIXTURE_ECHO_CALLS__").as_u64().unwrap(),
+        before + 2,
+        "the probes must reach the main process"
+    );
+
+    // Mocks.
+    let mocked = c.ok(
+        "mock_electron_api",
+        json!({ "module": "shell", "method": "openExternal", "returns": true }),
+    );
+    assert_eq!(mocked["mocked"], true, "{mocked}");
+    assert_eq!(
+        main(
+            c,
+            "process.mainModule.require('electron').shell.openExternal('https://x.invalid')"
+        ),
+        true
+    );
+    let calls = c.ok(
+        "get_mock_calls",
+        json!({ "module": "shell", "method": "openExternal" }),
+    );
+    assert_eq!(calls["callCount"], 1, "{calls}");
+    assert_eq!(calls["calls"][0]["args"][0], "https://x.invalid");
+    let restored = c.ok("restore_electron_mocks", json!({ "module": "shell" }));
+    assert_eq!(restored["restored"], json!(["shell.openExternal"]));
+    let calls = c.ok(
+        "get_mock_calls",
+        json!({ "module": "shell", "method": "openExternal" }),
+    );
+    assert_eq!(calls["callCount"], 0);
+
+    // Menu and shortcuts.
+    let menu = c.ok("get_application_menu", json!({}));
+    assert_eq!(menu["hasMenu"], true);
+    assert_eq!(
+        menu["items"][0]["submenu"][0]["path"], "File > Fixture Action",
+        "{menu}"
+    );
+    let clicked = c.ok(
+        "click_menu_item",
+        json!({ "path": "File > Fixture Action" }),
+    );
+    assert_eq!(clicked["clicked"], true);
+    assert_eq!(main(c, "global.__FIXTURE_MENU_CLICKED__"), true);
+    let nope = c.err("click_menu_item", json!({ "path": "Nope" }));
+    assert!(
+        nope.contains("Menu item not found for path/id/role: Nope"),
+        "{nope}"
+    );
+    let shortcut = c.ok(
+        "trigger_shortcut",
+        json!({ "accelerator": "CommandOrControl+Shift+P" }),
+    );
+    assert_eq!(shortcut["windowFound"], true, "{shortcut}");
+
+    // Window and OS integration.
+    let link = c.ok("open_deep_link", json!({ "url": "fixture://open?x=1" }));
+    assert_eq!(link["recorded"], "fixture://open?x=1", "{link}");
+    let focus = c.ok("focus_window", json!({}));
+    assert_eq!(focus["ok"], true);
+    let bounds = c.ok("set_window_bounds", json!({ "width": 700, "height": 500 }));
+    assert_eq!(bounds["bounds"]["width"], 700, "{bounds}");
+    assert_eq!(bounds["bounds"]["height"], 500);
+    let perm = c.ok(
+        "set_permission",
+        json!({ "permission": "notifications", "grant": true }),
+    );
+    assert_eq!(perm["checked"], "granted", "{perm}");
+    let old = c.ok("get_clipboard", json!({}));
+    let set = c.ok("set_clipboard", json!({ "text": "e2e-clip" }));
+    assert_eq!(set["text"], "e2e-clip");
+    assert_eq!(c.ok("get_clipboard", json!({}))["text"], "e2e-clip");
+    c.ok(
+        "set_clipboard",
+        json!({ "text": old["text"].as_str().unwrap_or("") }),
+    );
+    let apps = c.ok("find_installed_apps", json!({}));
+    assert!(apps["apps"].is_array(), "{apps}");
+
+    // repro_bundle: a zip with the report, secret masked everywhere.
+    let zip = out_dir.join("repro.zip");
+    let bundle = c.ok(
+        "repro_bundle",
+        json!({ "outputPath": zip, "notes": "e2e note e2e-pw-42" }),
+    );
+    assert_eq!(bundle["summary"]["health"], "healthy", "{bundle}");
+    assert!(
+        bundle["artifactUri"]
+            .as_str()
+            .unwrap()
+            .starts_with("electron://artifact/")
+    );
+    assert!(
+        !bundle["reportMarkdown"]
+            .as_str()
+            .unwrap()
+            .contains("e2e-pw-42")
+    );
+    let bytes = std::fs::read(&zip).unwrap();
+    assert!(bytes.starts_with(b"PK\x03\x04"));
+    for name in [
+        "repro-report.md",
+        "manifest.json",
+        "page.mhtml",
+        "network.har",
+    ] {
+        assert!(
+            bytes.windows(name.len()).any(|w| w == name.as_bytes()),
+            "{name} missing from the bundle"
+        );
+    }
+    assert!(
+        !bytes.windows(9).any(|w| w == b"e2e-pw-42"),
+        "secret leaked into the bundle"
+    );
+    let refused = c.err(
+        "repro_bundle",
+        json!({ "outputPath": dirs_home().join(".ssh").join("x.zip") }),
+    );
+    assert!(refused.starts_with("Refusing"), "{refused}");
+
+    // run_script reaches the main-process tools too.
+    let script = c.ok(
+        "run_script",
+        json!({ "script": [
+            { "tool": "evaluate_main", "args": { "expression": "6 * 7" } },
+            { "tool": "get_process_health" },
+        ] }),
+    );
+    assert_eq!(script["success"], true, "{script}");
+    assert_eq!(
+        script["timeline"][0]["result"]["result"]["result"]["value"],
+        42
+    );
+
+    // Resources and prompts.
+    let logs = c.request(
+        "resources/read",
+        json!({ "uri": format!("electron://logs/{pid}") }),
+    );
+    assert!(!logs.to_string().contains("e2e-pw-42"), "{logs}");
+    let list = c.request("resources/list", json!({}));
+    let uris: Vec<&str> = list["result"]["resources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["uri"].as_str().unwrap())
+        .collect();
+    assert!(uris.contains(&format!("electron://process/{pid}").as_str()));
+    assert!(uris.iter().any(|u| u.starts_with("electron://cdp/")));
+    assert!(uris.iter().any(|u| u.starts_with("electron://artifact/")));
+    let process = c.request(
+        "resources/read",
+        json!({ "uri": format!("electron://process/{pid}") }),
+    );
+    assert!(
+        process["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains(&pid)
+    );
+    let prompt = c.request(
+        "prompts/get",
+        json!({ "name": "debug_blank_window", "arguments": { "processId": pid } }),
+    );
+    assert!(
+        prompt["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .unwrap()
+            .contains(&pid)
+    );
+
+    c.ok("stop_app", json!({ "processId": pid }));
+}

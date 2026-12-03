@@ -739,7 +739,7 @@ async fn resilience_check(
     sleep_ms(duration.min(5000)).await;
 
     let fault_errors: Vec<String> = errors().into_iter().skip(pre_errors).collect();
-    let during = main_proc::health_status(p, t).await.unwrap_or("healthy");
+    let during = main_proc::health_status(p, None).await.unwrap_or("healthy");
 
     let _ = emulate_network(p, false, None, None, None, true, t).await;
     let _ = clear_stubs(p).await;
@@ -747,7 +747,7 @@ async fn resilience_check(
     sleep_ms(400).await;
 
     let after = page::page_info(p, t).await?;
-    let post = main_proc::health_status(p, t).await.unwrap_or("healthy");
+    let post = main_proc::health_status(p, None).await.unwrap_or("healthy");
     let survived = during != "crashed" && post != "crashed";
     let recovered = post == "healthy" && page::truthy(&after["url"]);
 

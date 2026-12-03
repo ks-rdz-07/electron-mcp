@@ -2,7 +2,7 @@
 name = "electronjs-desktop-mcp-tool"
 version = "1.0.4"
 edition = "2024"
-description = "MCP server for Electron development (Rust port, stage 4: knowledge, page, network and profiling tools)"
+description = "MCP server for Electron development (Rust port, stage 5: every tool, prompt and resource)"
 license = "MIT"
 repository = "https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool"
 publish = false

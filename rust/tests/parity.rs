@@ -10,9 +10,14 @@
 //! - `execution.taskSupport` in each tool definition: the Node SDK adds it;
 //!   rmcp 3.12's `Tool` type has no such field. Name, description,
 //!   inputSchema and annotations are compared exactly.
-//! - Server `instructions`: Node sends the runtime instructions plus the
-//!   knowledge instructions; until every runtime tool is ported the Rust
-//!   server sends the knowledge part alone.
+//! - Resource templates (`resources/templates/list`) differ only in JSON key
+//!   order when serialised; here they are compared as parsed values.
+//! - `repro_bundle` (not compared byte for byte, it writes a zip and reports
+//!   the time): the Rust report has no Node.js version line and the zip is
+//!   stored, not deflated. `find_installed_apps` lists machine state, so only
+//!   its error flag is compared. Main-process tools need a live app: the
+//!   cases here are the no-app and argument-error paths, and
+//!   `tests/e2e.rs` drives the rest.
 //! - Runtime tools: only cases that need no running Electron app are compared
 //!   here (no process, a closed port, a missing app path, argument errors).
 //!   `find_apps` and `doctor` report machine state (process list, Node
@@ -40,6 +45,8 @@ struct Client {
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
     next_id: u64,
+    /// The server's `initialize` result.
+    init: Value,
 }
 
 impl Client {
@@ -58,6 +65,7 @@ impl Client {
             stdin,
             stdout,
             next_id: 1,
+            init: Value::Null,
         };
         let init = c.request(
             "initialize",
@@ -68,6 +76,7 @@ impl Client {
             }),
         );
         assert!(init.get("result").is_some(), "initialize failed: {init}");
+        c.init = init["result"].clone();
         c.send(json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
         c
     }
@@ -378,6 +387,102 @@ fn runtime_cases() -> Vec<(&'static str, Value)> {
         ("set_breakpoint", json!({})),
         ("resolve_stack", json!({})),
         ("virtual_clock", json!({})),
+        // Stage 5: main-process and composite tools without a running app.
+        ("repro_bundle", json!({})),
+        ("repro_bundle", json!({"processId":"nope"})),
+        ("evaluate_main", json!({"expression":"1"})),
+        (
+            "evaluate_main",
+            json!({"expression":"1","processId":"nope"}),
+        ),
+        ("evaluate_main", json!({})),
+        ("main_state", json!({})),
+        ("main_state", json!({"processId":"nope"})),
+        ("ipc_tap", json!({})),
+        ("ipc_tap", json!({"processId":"nope"})),
+        ("get_ipc_log", json!({})),
+        ("get_ipc_log", json!({"processId":"nope"})),
+        ("find_installed_apps", json!({})),
+        ("webcontents_topology", json!({})),
+        ("webcontents_topology", json!({"processId":"nope"})),
+        ("open_deep_link", json!({"url":"app://x"})),
+        (
+            "open_deep_link",
+            json!({"url":"app://x","processId":"nope"}),
+        ),
+        ("open_deep_link", json!({})),
+        ("focus_window", json!({})),
+        ("focus_window", json!({"processId":"nope"})),
+        ("get_clipboard", json!({})),
+        ("get_clipboard", json!({"processId":"nope"})),
+        ("set_clipboard", json!({"text":"x"})),
+        ("set_clipboard", json!({"text":"x","processId":"nope"})),
+        (
+            "set_permission",
+            json!({"permission":"notifications","grant":true}),
+        ),
+        (
+            "set_permission",
+            json!({"permission":"notifications","grant":true,"processId":"nope"}),
+        ),
+        ("set_permission", json!({})),
+        ("set_window_bounds", json!({"width":100})),
+        ("set_window_bounds", json!({"width":100,"processId":"nope"})),
+        ("electron_security_audit", json!({})),
+        ("electron_security_audit", json!({"processId":"nope"})),
+        ("ipc_invoke", json!({"channel":"c"})),
+        ("ipc_invoke", json!({"channel":"c","processId":"nope"})),
+        ("ipc_invoke", json!({})),
+        ("ipc_schema_inference", json!({})),
+        ("ipc_schema_inference", json!({"processId":"nope"})),
+        (
+            "mock_electron_api",
+            json!({"module":"shell","method":"openExternal"}),
+        ),
+        (
+            "mock_electron_api",
+            json!({"module":"shell","method":"openExternal","processId":"nope"}),
+        ),
+        ("mock_electron_api", json!({})),
+        (
+            "get_mock_calls",
+            json!({"module":"shell","method":"openExternal"}),
+        ),
+        (
+            "get_mock_calls",
+            json!({"module":"shell","method":"openExternal","processId":"nope"}),
+        ),
+        ("get_mock_calls", json!({})),
+        ("restore_electron_mocks", json!({})),
+        ("restore_electron_mocks", json!({"processId":"nope"})),
+        ("get_application_menu", json!({})),
+        ("get_application_menu", json!({"processId":"nope"})),
+        ("click_menu_item", json!({"path":"File"})),
+        ("click_menu_item", json!({"path":"File","processId":"nope"})),
+        ("trigger_shortcut", json!({"accelerator":"Ctrl+P"})),
+        (
+            "trigger_shortcut",
+            json!({"accelerator":"Ctrl+P","processId":"nope"}),
+        ),
+        ("trigger_shortcut", json!({})),
+        ("get_process_health", json!({})),
+        ("get_process_health", json!({"processId":"nope"})),
+        (
+            "ipc_fuzz_and_verify",
+            json!({"channels":["c"],"iterations":1}),
+        ),
+        (
+            "ipc_fuzz_and_verify",
+            json!({"channels":["c"],"iterations":1,"processId":"nope"}),
+        ),
+        ("set_clipboard", json!({})),
+        ("click_menu_item", json!({})),
+        ("set_window_bounds", json!({ "width": 0 })),
+        ("ipc_fuzz_and_verify", json!({ "iterations": 0 })),
+        (
+            "repro_bundle",
+            json!({ "outputPath": "x.zip", "processId": "nope" }),
+        ),
     ]
 }
 
@@ -848,6 +953,76 @@ fn cases() -> Vec<(&'static str, Value)> {
     ]
 }
 
+/// Everything but tools: handshake, prompts and resources, byte for byte.
+fn protocol_parity(node: &mut Client, rust: &mut Client) {
+    for field in [
+        "protocolVersion",
+        "serverInfo",
+        "instructions",
+        "capabilities",
+    ] {
+        assert_eq!(node.init[field], rust.init[field], "initialize.{field}");
+    }
+    for (method, key) in [
+        ("prompts/list", "prompts"),
+        ("resources/list", "resources"),
+        ("resources/templates/list", "resourceTemplates"),
+    ] {
+        let n = node.request(method, json!({}))["result"][key].clone();
+        let r = rust.request(method, json!({}))["result"][key].clone();
+        assert!(!n.as_array().unwrap().is_empty(), "{method}");
+        assert_eq!(n, r, "{method}");
+    }
+    let reads = [
+        "electron://info",
+        "electron://targets",
+        "electron://artifacts",
+        "electron://process/nope",
+        "electron://logs/nope",
+        "electron://console/nope",
+        "electron://cdp/nope/nope",
+        "electron://artifact/nope",
+        "electron://nothing",
+    ];
+    for uri in reads {
+        let n = node.request("resources/read", json!({ "uri": uri }));
+        let r = rust.request("resources/read", json!({ "uri": uri }));
+        assert_eq!(n["result"], r["result"], "resources/read {uri}");
+        assert_eq!(n["error"], r["error"], "resources/read {uri}");
+    }
+    let prompts = [
+        ("debug_blank_window", json!({ "processId": "p1" })),
+        ("find_renderer_exception", json!({ "processId": "p1" })),
+        (
+            "ui_smoke_check",
+            json!({ "processId": "p1", "selector": "#go" }),
+        ),
+        ("attach_and_screenshot", json!({})),
+        (
+            "attach_and_screenshot",
+            json!({ "processId": "p1", "debugPort": "9222" }),
+        ),
+        (
+            "vision_then_act",
+            json!({ "processId": "p1", "goal": "sign in" }),
+        ),
+        (
+            "ax_then_assert",
+            json!({ "processId": "p1", "goal": "sign in" }),
+        ),
+        ("ui_smoke_check", json!({ "processId": "p1" })),
+        ("debug_blank_window", json!({})),
+        ("no_such_prompt", json!({})),
+    ];
+    for (name, args) in prompts {
+        let p = json!({ "name": name, "arguments": args });
+        let n = node.request("prompts/get", p.clone());
+        let r = rust.request("prompts/get", p);
+        assert_eq!(n["result"], r["result"], "prompts/get {name} {args}");
+        assert_eq!(n["error"], r["error"], "prompts/get {name} {args}");
+    }
+}
+
 #[test]
 fn rust_server_matches_node_server() {
     let Some((mut node, mut rust)) = servers() else {
@@ -857,7 +1032,8 @@ fn rust_server_matches_node_server() {
     let node_tools = node.request("tools/list", json!({}))["result"]["tools"].clone();
     let rust_tools = rust.request("tools/list", json!({}))["result"]["tools"].clone();
     let rust_tools = rust_tools.as_array().unwrap();
-    assert_eq!(rust_tools.len(), 105, "the Rust server lists 105 tools");
+    assert_eq!(rust_tools.len(), 129, "the Rust server lists 129 tools");
+    assert_eq!(node_tools.as_array().unwrap().len(), rust_tools.len());
     for rt in rust_tools {
         let name = rt["name"].as_str().unwrap();
         let nt = node_tools
@@ -881,6 +1057,8 @@ fn rust_server_matches_node_server() {
     let rust_order: Vec<&Value> = rust_tools.iter().map(|t| &t["name"]).collect();
     assert_eq!(node_order, rust_order);
 
+    protocol_parity(&mut node, &mut rust);
+
     let mut called = std::collections::HashSet::new();
     for (name, args) in runtime_cases() {
         called.insert(name);
@@ -892,7 +1070,7 @@ fn rust_server_matches_node_server() {
 node: {nt}
 rust: {rt}"
         );
-        if matches!(name, "find_apps" | "doctor") {
+        if matches!(name, "find_apps" | "doctor" | "find_installed_apps") {
             continue;
         }
         if ne && nt.starts_with(PREFIX) {

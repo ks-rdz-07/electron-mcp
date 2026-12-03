@@ -5,8 +5,10 @@ use crate::runtime::util::{now_ms, random_hex};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
+#[derive(Clone)]
 pub struct Artifact {
     pub id: String,
+    pub created_ms: u64,
     pub process_id: String,
     pub kind: &'static str,
     pub path: PathBuf,
@@ -29,10 +31,27 @@ pub fn register(process_id: &str, kind: &'static str, path: &Path, mime: Option<
     let id = format!("art-{}-{}", now_ms(), random_hex(3));
     ARTIFACTS.lock().unwrap().push(Artifact {
         id: id.clone(),
+        created_ms: now_ms(),
         process_id: process_id.to_string(),
         kind,
         path: std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()),
         mime_type: mime.unwrap_or(default).to_string(),
     });
     format!("electron://artifact/{id}")
+}
+
+/// All artifacts, newest first.
+pub fn list() -> Vec<Artifact> {
+    let mut all = ARTIFACTS.lock().unwrap().clone();
+    all.sort_by_key(|a| std::cmp::Reverse(a.created_ms));
+    all
+}
+
+pub fn get(id: &str) -> Option<Artifact> {
+    ARTIFACTS
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|a| a.id == id)
+        .cloned()
 }

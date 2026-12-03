@@ -1,10 +1,10 @@
 # electronjs-desktop-mcp-tool (Rust port)
 
-Status: **stage 4**. This crate ports part of the Node server to Rust:
+Status: **stage 5**, the last. This crate ports the whole Node server to Rust:
 
 - the 18 `electron_*` knowledge tools, which analyze or generate code from
   their arguments;
-- 87 runtime tools that launch, attach to and drive Electron apps over the
+- 111 runtime tools that launch, attach to and drive Electron apps over the
   Chrome DevTools Protocol:
   - lifecycle: `start_app`, `attach`, `attach_by_pid`, `find_apps`,
     `discover_apps`, `stop_app`, `list_apps`, `diagnose`, `doctor`;
@@ -28,25 +28,36 @@ Status: **stage 4**. This crate ports part of the Node server to Rust:
     `start_screencast`, `stop_screencast`, `set_breakpoint`,
     `remove_breakpoint`, `resolve_stack`, `perf_audit`, `capture_mhtml`,
     `virtual_clock`, `print_pdf`, `perf_snapshot`, `leak_check`;
-  - `run_script`;
-- the `electron://server` resource.
+  - main process, IPC and desktop: `evaluate_main`, `main_state`,
+    `ipc_tap`, `get_ipc_log`, `ipc_invoke`, `ipc_schema_inference`,
+    `ipc_fuzz_and_verify`, `webcontents_topology`, `get_process_health`,
+    `electron_security_audit`, `mock_electron_api`, `get_mock_calls`,
+    `restore_electron_mocks`, `get_application_menu`, `click_menu_item`,
+    `trigger_shortcut`, `open_deep_link`, `focus_window`,
+    `get_clipboard`, `set_clipboard`, `set_permission`,
+    `set_window_bounds`, `find_installed_apps`, `repro_bundle`;
+  - `run_script`, which can call every one of them;
+- the six prompts and the resources (`electron://server`, `info`,
+  `targets`, `artifacts` and the `process`, `logs`, `console`, `cdp` and
+  `artifact` templates).
 
-Every page tool of the Node server is ported except `repro_bundle`, which
-needs main-process tools, and so is every network and profiling tool. The
-main-process, IPC and desktop tools are not ported yet, so for normal use install the npm package
-as the main README describes.
+`tools/list`, `prompts/list` and `resources/list` are the same as the Node
+server's, so the binary can replace it.
 
 The binary speaks MCP over stdio, like the Node server, and sends the same
 tool names, input schemas and output text. Known differences:
 
-- Server instructions cover the knowledge tools only, until every runtime
-  tool is ported.
+- `repro_bundle` writes a stored (uncompressed) zip, and its report has no
+  Node.js version line.
+- `find_installed_apps` sorts by lowercase name, Node by ICU collation.
+- A prompt argument that is not a string is refused with a shorter message.
+- `ipc_schema_inference` lists channels in first-seen order; Node moves
+  integer-like channel names first, as JavaScript objects do.
 - `doctor` and `electron://server` have no `node` field: the binary does not
   run on Node.
 - `run_script` evaluates `if` and `expect.js` predicates in the app's page,
   as there is no JavaScript engine in the binary. With no running app a
-  predicate is false and `expect.js` fails. Steps can call only the tools
-  this build has; others fail as not registered.
+  predicate is false and `expect.js` fails.
 - Validation errors share the Node prefix but word the detail differently.
 
 ## Build
@@ -68,18 +79,21 @@ cargo test
 
 `tests/parity.rs` starts `node ../dist/index.js` and the Rust binary side by
 side and requires identical schemas and output text: every knowledge tool,
-and every runtime tool in the cases that need no running app. It needs Node
+every runtime tool in the cases that need no running app, the handshake and
+instructions, prompts, and resources. It needs Node
 and the committed `dist/index.js`; without them it is skipped, unless
 `REQUIRE_PARITY=1` is set (CI sets it). The expected differences are listed
 at the top of that file.
 
 `tests/e2e.rs` drives `test/fixtures/minimal-electron-app` through the
-ported runtime tools: refs from `snapshot`, `fill_form`, `select_option`, a
+ported page tools: refs from `snapshot`, `fill_form`, `select_option`, a
 cookie and storage round trip, `handle_dialog`, `assert_ui` and a short
 `run_script` among them. It needs the Electron binary
 (`npm ci && node node_modules/electron/install.js` at the repo root); without
-it the test is skipped, unless `REQUIRE_E2E=1` is set (CI sets it). On Linux
-run it under a display: `xvfb-run -a cargo test`.
+it the tests are skipped, unless `REQUIRE_E2E=1` is set (CI sets it). On Linux
+run it under a display: `xvfb-run -a cargo test`. A second test starts the app
+with `inspectMain` and drives the main-process tools, `repro_bundle`, the
+prompts and the resources.
 
 `tools.json` (knowledge) and `runtime-tools.json` hold the tool definitions as
 the Node server lists them. If a Node tool's schema or description changes,
