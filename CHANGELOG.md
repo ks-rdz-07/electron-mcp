@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-03
+
 ### Added
 
 - Rust port, stage 1 (`rust/`): the 18 knowledge tools over stdio, with ported tests and a parity test against the Node server. Not published yet; the npm package is unchanged.
@@ -54,7 +56,8 @@ First release.
 - `resolve_stack` / `triage` read source maps and original sources from disk only when the file at the frame's `file://` path is the script that actually ran, so a page cannot read local files by spoofing a path with `//# sourceURL=`.
 - Tools never write to, or read from, system folders and credential stores (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `.config/gh`, `.git-credentials`, `.npmrc`, `.netrc`, `.pypirc` and others), even with no allowlist set.
 
-[Unreleased]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.4
 [1.0.3]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.3
 [1.0.2]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.2
 [1.0.1]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.1

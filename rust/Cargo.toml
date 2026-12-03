@@ -1,6 +1,6 @@
 [package]
 name = "electronjs-desktop-mcp-tool"
-version = "1.0.3"
+version = "1.0.4"
 edition = "2024"
 description = "MCP server for Electron development (Rust port, stage 2: knowledge tools and core runtime tools)"
 license = "MIT"
