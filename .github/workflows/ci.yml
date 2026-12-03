@@ -61,17 +61,29 @@ jobs:
       run:
         working-directory: rust
     env:
-      # The parity test runs the committed dist/index.js; fail instead of skipping.
+      # Parity runs the committed dist/index.js and e2e drives the fixture app; fail instead of skipping.
       REQUIRE_PARITY: "1"
+      REQUIRE_E2E: "1"
+      CI: "true"
+      ELECTRON_MCP_NO_SANDBOX: "1"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+          cache: npm
+      - name: Electron for the end-to-end test
+        working-directory: .
+        run: npm ci && node node_modules/electron/install.js
       - run: rustup component add rustfmt clippy
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test
+      - name: cargo test (Linux, under a virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a cargo test
+      - name: cargo test (Windows)
+        if: runner.os == 'Windows'
+        run: cargo test
 
   release:
     # Runs only for a v* tag, and only after every test job passed.

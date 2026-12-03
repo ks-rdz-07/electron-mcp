@@ -24,6 +24,7 @@ async fn main() -> ExitCode {
         None => {}
     }
 
+    let _ = *electronjs_desktop_mcp_tool::runtime::tools::STARTED_AT;
     // stdout carries JSON-RPC; logs go to stderr only.
     let service = match Server.serve(rmcp::transport::stdio()).await {
         Ok(s) => s,

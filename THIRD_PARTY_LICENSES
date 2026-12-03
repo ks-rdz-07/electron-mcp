@@ -5,7 +5,7 @@ from the open-source works below, and dist/index.js bundles the npm packages
 listed after them. Each notice applies to the code that came from that work.
 
 ===============================================================================
-Runtime tools: src/runtime/, test/runtime/, test/fixtures/ (ISC)
+Runtime tools: src/runtime/, rust/src/runtime/, test/runtime/, test/fixtures/ (ISC)
 ===============================================================================
 
 ISC License
