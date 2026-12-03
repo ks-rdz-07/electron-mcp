@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-03
+
+First release.
+
+### Added
+
+- One stdio MCP server with 129 tools: 111 runtime tools that drive and inspect running Electron apps over the Chrome DevTools Protocol, and 18 `electron_*` knowledge and audit tools.
+- One bin, `electron-mcp`, bundled with esbuild into `dist/index.js` with no runtime dependencies and no install scripts. Electron is optional and never downloaded at install time. `--version` and `--help` are supported; an unknown argument exits 1 instead of waiting on stdin.
+- MCP SDK 1.32 and zod 4.
+- Electron 45 support, including the async `ClipboardItem` API for `get_clipboard` / `set_clipboard`.
+- `start_app` finds the `electron` package in the target app's own `node_modules`, and runs Electron's lazy binary download with its output on stderr so it cannot corrupt the JSON-RPC stream on stdout.
+- Windows support: Git Bash style paths (`/c/x`) are converted to drive paths, and protected folders come from `SystemRoot`, `ProgramFiles`, `ProgramFiles(x86)` and `ProgramData`.
+- README with setup for 20 MCP clients, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and pull request templates.
+- CI on Ubuntu and Windows (Node 20 and 22) with type check, unit, smoke and end-to-end tests against a real Electron app, `npm audit`, CodeQL and OpenSSF Scorecard. A `v*` tag creates the GitHub release from this file.
+
+### Security
+
+- `{{secret:NAME}}` and `{{env.NAME}}` in tool arguments (`run_script`, `type_text`, `fill_form`) only read `ELECTRON_MCP_*` environment variables, so an agent steered by a hostile page cannot read the API keys or cloud credentials the server inherits from its client.
+- `resolve_stack` / `triage` read source maps and original sources from disk only when the file at the frame's `file://` path is the script that actually ran, so a page cannot read local files by spoofing a path with `//# sourceURL=`.
+- Tools never write to, or read from, system folders and credential stores (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `.config/gh`, `.git-credentials`, `.npmrc`, `.netrc`, `.pypirc` and others), even with no allowlist set.
+
+[Unreleased]: https://github.com/ks-rdz-07/electron-mcp/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ks-rdz-07/electron-mcp/releases/tag/v1.0.0

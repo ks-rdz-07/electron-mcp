@@ -1,0 +1,61 @@
+{
+  "name": "electron-mcp",
+  "version": "1.0.0",
+  "description": "One MCP server for Electron: drive and debug running apps over CDP, plus Electron security audits, IPC scaffolding, CSP/fuses config, build-error diagnosis and version migration",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "electron-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist/index.js",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_LICENSES",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "build:tests": "tsc",
+    "test": "npm run build && npm run build:tests && npm run test:unit && npm run test:smoke",
+    "test:unit": "node --test --test-timeout=300000 test/runtime/unit-helpers.test.mjs test/runtime/probe.test.mjs test/runtime/monitor.test.mjs test/runtime/security.test.mjs .tsbuild/knowledge/instructions.test.js .tsbuild/knowledge/static-analysis.test.js .tsbuild/knowledge/tools/tools.test.js test/server.test.mjs test/readme.test.mjs",
+    "test:smoke": "node test/smoke.mjs",
+    "test:e2e": "node test/runtime/mcp-smoke.mjs",
+    "pack:check": "npm pack --dry-run"
+  },
+  "keywords": [
+    "electron",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "chrome-devtools-protocol",
+    "debug",
+    "security",
+    "ipc",
+    "csp",
+    "fuses"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ks-rdz-07/electron-mcp.git"
+  },
+  "homepage": "https://github.com/ks-rdz-07/electron-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/ks-rdz-07/electron-mcp/issues"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/node": "^22.20.7",
+    "chrome-remote-interface": "^0.33.0",
+    "electron": "^45.6.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "ws": "^8.21.3",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=20.11.0"
+  }
+}

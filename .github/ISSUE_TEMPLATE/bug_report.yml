@@ -1,0 +1,59 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems must not be reported here. See [SECURITY.md](https://github.com/ks-rdz-07/electron-mcp/blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Tool name(s) and the arguments you passed.
+      placeholder: |
+        1. start_app { "appPath": "...", "inspectMain": true }
+        2. get_clipboard {}
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: electron-mcp version
+      placeholder: "output of `electron-mcp --version`"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      placeholder: Claude Code, Cursor, VS Code, ...
+  - type: input
+    id: electron
+    attributes:
+      label: Electron version of the target app
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of the `doctor` tool
+      render: json
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: Remove tokens, cookies and personal data before pasting.
+      render: text

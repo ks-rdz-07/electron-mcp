@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR supersedes the running one; tag builds always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: ["20", "22"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      ELECTRON_MCP_NO_SANDBOX: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      # Dev dependencies are bundled into dist/index.js, so audit all of them.
+      - run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - name: Committed dist is up to date
+        shell: bash
+        run: npm run build && git diff --exit-code -- dist
+      - run: npm test
+      - run: npm run pack:check
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
+      - name: End-to-end against a real Electron app (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:e2e
+      - name: End-to-end against a real Electron app (Windows)
+        if: runner.os == 'Windows'
+        run: npm run test:e2e
+
+  release:
+    # Runs only for a v* tag, and only after every test job passed.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tag matches package.json version
+        run: |
+          want="v$(node -p "require('./package.json').version")"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "::error::tag $GITHUB_REF_NAME does not match package.json $want"; exit 1; }
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" 'index($0, "## [" v "]") == 1 {f=1; next} /^## \[|^\[[^]]+\]: / {f=0} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "::error::no '## [${GITHUB_REF_NAME#v}]' section in CHANGELOG.md"; exit 1; }
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md

@@ -1,0 +1,107 @@
+// Abuse cases: tool arguments come from an LLM that a hostile page or document can steer.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { resolveSecretPlaceholders, validateOutputPath } from "../../.tsbuild/runtime/process-manager.js";
+import { resolveSourceMapping } from "../../.tsbuild/runtime/power-tools.js";
+import { interpolateVariables } from "../../.tsbuild/runtime/script-runner.js";
+
+const ctx = { vars: {}, steps: [], env: process.env };
+
+test("run_script {{env.X}} cannot read arbitrary server environment variables", () => {
+  process.env.SEC_TEST_CLOUD_KEY = "AKIA-should-not-leak";
+  try {
+    assert.throws(() => interpolateVariables("k={{env.SEC_TEST_CLOUD_KEY}}", ctx), /ELECTRON_MCP_/);
+    assert.throws(() => interpolateVariables("{{env.SEC_TEST_CLOUD_KEY}}", ctx), /ELECTRON_MCP_/);
+  } finally {
+    delete process.env.SEC_TEST_CLOUD_KEY;
+  }
+});
+
+test("run_script {{secret:X}} cannot read arbitrary server environment variables", () => {
+  process.env.SEC_TEST_CLOUD_KEY = "AKIA-should-not-leak";
+  try {
+    assert.throws(() => interpolateVariables("{{secret:SEC_TEST_CLOUD_KEY}}", ctx, () => {}), /ELECTRON_MCP_/);
+    assert.throws(() => interpolateVariables("Bearer {{secret:SEC_TEST_CLOUD_KEY}}", ctx, () => {}), /ELECTRON_MCP_/);
+    assert.throws(() => resolveSecretPlaceholders("{{secret:SEC_TEST_CLOUD_KEY}}"), /ELECTRON_MCP_/);
+  } finally {
+    delete process.env.SEC_TEST_CLOUD_KEY;
+  }
+});
+
+test("ELECTRON_MCP_* variables still resolve, and secrets are reported for redaction", () => {
+  process.env.ELECTRON_MCP_SECRET_SEC_TEST = "s3cret";
+  process.env.ELECTRON_MCP_SEC_TEST_HOST = "api.internal";
+  try {
+    const seen = [];
+    assert.equal(interpolateVariables("{{secret:ELECTRON_MCP_SECRET_SEC_TEST}}", ctx, (s) => seen.push(s)), "s3cret");
+    assert.equal(interpolateVariables("https://{{env.ELECTRON_MCP_SEC_TEST_HOST}}/x", ctx), "https://api.internal/x");
+    assert.deepEqual(seen, ["s3cret"]);
+    assert.deepEqual(resolveSecretPlaceholders("t={{secret:ELECTRON_MCP_SECRET_SEC_TEST}}"), {
+      resolved: "t=s3cret",
+      masked: "t=[REDACTED]",
+    });
+  } finally {
+    delete process.env.ELECTRON_MCP_SECRET_SEC_TEST;
+    delete process.env.ELECTRON_MCP_SEC_TEST_HOST;
+  }
+});
+
+// set_file_input, load_storage_state and run_script read files through this guard too,
+// so a steered agent could otherwise hand these to a page.
+for (const rel of [".git-credentials", ".npmrc", ".netrc", "_netrc", ".pypirc", ".config/gh/hosts.yml", ".config/git/credentials"]) {
+  test(`path guard refuses ~/${rel}`, () => {
+    assert.throws(() => validateOutputPath(path.join(os.homedir(), rel)), /sensitive location/);
+  });
+}
+
+test("path guard still allows ordinary files in the home folder", () => {
+  assert.doesNotThrow(() => validateOutputPath(path.join(os.homedir(), "electron-mcp-out", "shot.png")));
+  assert.doesNotThrow(() => validateOutputPath(path.join(os.homedir(), ".npmrc-notes.txt")));
+});
+
+// A page can eval code ending in `//# sourceURL=file:///...` so its stack frame claims a local
+// path, then ship an inline source map whose `sources` names any file on disk.
+function fixture() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "emcp-sec-"));
+  fs.writeFileSync(path.join(dir, "secret.txt"), "TOP-SECRET-LINE\n");
+  const map = { version: 3, sources: ["secret.txt"], mappings: "AAAA" }; // no sourcesContent
+  const code = "throw new Error('x')\n//# sourceMappingURL=data:application/json;base64," +
+    Buffer.from(JSON.stringify(map)).toString("base64");
+  return { dir, code };
+}
+
+test("resolveSourceMapping does not read local files for a spoofed file:// frame", () => {
+  const { dir, code } = fixture();
+  try {
+    fs.writeFileSync(path.join(dir, "app.js"), "// the real app.js, not the code that threw\n");
+    const res = resolveSourceMapping(code, pathToFileURL(path.join(dir, "app.js")).href, 0, 0, 2);
+    assert.ok(!res?.snippet?.includes("TOP-SECRET-LINE"), `leaked file content: ${res?.snippet}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("resolveSourceMapping does not read local files when the frame's file does not exist", () => {
+  const { dir, code } = fixture();
+  try {
+    const res = resolveSourceMapping(code, pathToFileURL(path.join(dir, "missing.js")).href, 0, 0, 2);
+    assert.ok(!res?.snippet?.includes("TOP-SECRET-LINE"), `leaked file content: ${res?.snippet}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("resolveSourceMapping still reads sources next to a genuine local script", () => {
+  const { dir, code } = fixture();
+  try {
+    fs.writeFileSync(path.join(dir, "app.js"), code); // on-disk file is exactly the code that ran
+    const res = resolveSourceMapping(code, pathToFileURL(path.join(dir, "app.js")).href, 0, 0, 2);
+    assert.ok(res?.snippet?.includes("TOP-SECRET-LINE"), "genuine local source map should resolve");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
