@@ -18,6 +18,10 @@
 //!   `find_apps` and `doctor` report machine state (process list, Node
 //!   version, uptime), so for them only the error flag is compared. The
 //!   end-to-end test (`tests/e2e.rs`) drives a real app.
+//! - `run_script` reports timings: every `durationMs` is zeroed before the
+//!   comparison. Its `if` / `expect.js` predicates run in the app page in
+//!   Rust, so the cases here use only `"true"`, `"false"` and the non-JS
+//!   expectations.
 //! - `isError: false` on success: rmcp writes it, the Node SDK omits it. The
 //!   flag is compared as a boolean.
 //! - Validation errors: both servers return `isError: true` with the same
@@ -187,7 +191,83 @@ fn runtime_cases() -> Vec<(&'static str, Value)> {
         ("type_text", json!({ "text": "x" })),
         ("press_key", json!({ "key": "Enter" })),
         ("press_key", json!({ "key": "a", "modifiers": ["Hyper"] })),
+        ("get_logs", json!({})),
+        ("get_logs", json!({ "processId": "nope" })),
+        ("pause", json!({})),
+        ("resume", json!({ "processId": "nope" })),
+        ("cdp_command", json!({ "method": "Runtime.evaluate" })),
+        ("cdp_command", json!({ "method": "nodots" })),
+        ("click", json!({ "ref": "e1" })),
+        ("hover", json!({})),
+        ("hover", json!({ "ref": "e1" })),
+        ("scroll", json!({ "deltaY": 10 })),
+        ("drag", json!({ "fromSelector": "a", "toSelector": "b" })),
+        ("drag", json!({ "fromSelector": "a" })),
+        ("type_text", json!({ "text": "x", "ref": "e1" })),
+        ("set_console_live", json!({ "enabled": true })),
+        ("set_console_live", json!({ "enabled": false })),
+        ("set_console_live", json!({})),
+        ("get_cookies", json!({})),
+        ("set_cookie", json!({ "name": "a", "value": "b" })),
+        ("delete_cookie", json!({ "name": "a" })),
+        ("get_storage", json!({ "kind": "sessionStorage" })),
+        ("get_storage", json!({ "kind": "cookies" })),
+        ("set_storage", json!({ "entries": { "a": "1" } })),
+        ("clear_buffers", json!({})),
+        ("clear_buffers", json!({ "processId": "nope", "ipc": true })),
+        ("snapshot", json!({})),
+        ("vision", json!({})),
+        ("highlight", json!({ "selector": "a" })),
+        ("click_ax", json!({ "name": "Go" })),
+        ("type_ax", json!({ "name": "x", "text": "y" })),
+        ("handle_dialog", json!({ "action": "accept" })),
+        ("handle_dialog", json!({ "action": "maybe" })),
+        ("assert_ui", json!({})),
+        ("select_option", json!({ "selector": "a", "value": "x" })),
+        (
+            "act_and_verify",
+            json!({ "action": { "type": "click", "selector": "a" }, "assertion": {} }),
+        ),
+        ("triage", json!({})),
+        ("save_storage_state", json!({})),
+        ("load_storage_state", json!({ "processId": "nope" })),
+        ("fill_form", json!({ "fields": { "a": "b" } })),
+        ("responsive_theme_matrix", json!({})),
+        ("run_script", json!({})),
+        ("run_script", json!({ "script": 5 })),
+        ("run_script", json!({ "script": "no-such-script.json" })),
+        (
+            "run_script",
+            json!({ "script": [{ "tool": "electron_knowledge_version", "args": { "x": "{{env.PATH}}" } }] }),
+        ),
+        (
+            "run_script",
+            json!({
+                "script": [
+                    { "name": "skip", "tool": "click", "args": { "selector": "#a" }, "if": "false" },
+                    { "tool": "electron_knowledge_version", "assign": "kv", "if": "true",
+                      "expect": { "status": "success", "contains": "Electron" } },
+                    { "tool": "electron_knowledge_version", "expect": { "equals": { "path": "nope", "value": 1 } },
+                      "retry": { "maxAttempts": 2, "delayMs": 1 }, "onError": "continue" },
+                    { "tool": "no_such_tool", "args": { "v": "{{vars.kv.missing}}-{{steps[1].status}}" } },
+                    { "tool": "electron_knowledge_version" },
+                ],
+                "variables": { "n": 1 },
+                "captureFailureArtifacts": false,
+                "exportAs": "playwright",
+            }),
+        ),
+        (
+            "run_script",
+            json!({ "script": "[{\"tool\":\"type_text\",\"args\":{\"text\":\"hi\"}}]", "exportAs": "json", "stopOnFirstError": false }),
+        ),
     ]
+}
+
+/// Timings differ run to run: zero every `durationMs`.
+fn without_timings(text: &str) -> String {
+    let re = regex::Regex::new(r#""durationMs": \d+"#).unwrap();
+    re.replace_all(text, r#""durationMs": 0"#).into_owned()
 }
 
 fn cases() -> Vec<(&'static str, Value)> {
@@ -660,7 +740,7 @@ fn rust_server_matches_node_server() {
     let node_tools = node.request("tools/list", json!({}))["result"]["tools"].clone();
     let rust_tools = rust.request("tools/list", json!({}))["result"]["tools"].clone();
     let rust_tools = rust_tools.as_array().unwrap();
-    assert_eq!(rust_tools.len(), 41, "the Rust server lists 41 tools");
+    assert_eq!(rust_tools.len(), 70, "the Rust server lists 70 tools");
     for rt in rust_tools {
         let name = rt["name"].as_str().unwrap();
         let nt = node_tools
@@ -705,6 +785,14 @@ rust: {rt}"
                 "{name} {args}
 node: {nt}
 rust: {rt}"
+            );
+            continue;
+        }
+        if name == "run_script" {
+            assert_eq!(
+                without_timings(&nt),
+                without_timings(&rt),
+                "{name} {args}: output differs"
             );
             continue;
         }

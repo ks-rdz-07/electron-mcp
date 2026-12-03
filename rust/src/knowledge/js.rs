@@ -251,7 +251,7 @@ impl<'a> Args<'a> {
 }
 
 /// Validate `value` against the subset of JSON Schema the tool schemas use
-/// (type, properties, required, enum, maxLength, pattern, minimum, exclusiveMinimum, maximum,
+/// (type, properties, required, enum, anyOf, maxLength, pattern, minimum, exclusiveMinimum, maximum,
 /// items, maxItems). Unknown properties are ignored, as zod strips them.
 /// Returns a zod-style message for the first failure.
 pub fn validate(schema: &Value, value: Option<&Value>, path: &str) -> Result<(), String> {
@@ -271,6 +271,13 @@ pub fn validate(schema: &Value, value: Option<&Value>, path: &str) -> Result<(),
             )));
         }
         return Ok(());
+    }
+    if let Some(options) = schema.get("anyOf").and_then(Value::as_array) {
+        // zod reports a failed union as one "Invalid input".
+        if options.iter().any(|o| validate(o, value, path).is_ok()) {
+            return Ok(());
+        }
+        return Err(at("Invalid input".into()));
     }
     let ty = schema.get("type").and_then(Value::as_str).unwrap_or("");
     let received = match value {

@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Rust port, stage 3: every page tool except `repro_bundle` (`get_logs`, `pause`, `resume`, `cdp_command`, `hover`, `scroll`, `drag`, `set_console_live`, the cookie and storage tools, `clear_buffers`, `snapshot`, `vision`, `highlight`, `click_ax`, `type_ax`, `handle_dialog`, `assert_ui`, `select_option`, `act_and_verify`, `triage`, `save_storage_state`, `load_storage_state`, `fill_form`, `responsive_theme_matrix`), accessibility refs for `click` and `type_text`, `{{secret:...}}` resolution and masking, and `run_script`. Parity and end-to-end tests cover the new tools.
+
 ### Fixed
 
 - `run_script` returned resolved `{{secret:...}}` values in its report (the step `args` and `vars`). The report now masks them.

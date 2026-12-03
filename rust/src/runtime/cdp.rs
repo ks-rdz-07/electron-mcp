@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::Message;
 
@@ -23,6 +23,7 @@ pub struct Cdp {
     next_id: AtomicU64,
     closed: Arc<AtomicBool>,
     reader: JoinHandle<()>,
+    events: broadcast::Sender<(String, Value)>,
 }
 
 impl Cdp {
@@ -46,7 +47,8 @@ impl Cdp {
             }
         });
 
-        let (p, c) = (pending.clone(), closed.clone());
+        let events = broadcast::channel::<(String, Value)>(64).0;
+        let (p, c, ev) = (pending.clone(), closed.clone(), events.clone());
         let reader = tokio::spawn(async move {
             while let Some(msg) = stream.next().await {
                 let Ok(msg) = msg else { break };
@@ -74,10 +76,14 @@ impl Cdp {
                         None => Ok(v.get("result").cloned().unwrap_or(json!({}))),
                     };
                     let _ = tx.send(res);
-                } else if let (Some(method), Some(handler)) =
-                    (v.get("method").and_then(Value::as_str), on_event.as_ref())
-                {
-                    handler(method, v.get("params").unwrap_or(&Value::Null));
+                } else if let Some(method) = v.get("method").and_then(Value::as_str) {
+                    let params = v.get("params").unwrap_or(&Value::Null);
+                    if let Some(handler) = on_event.as_ref() {
+                        handler(method, params);
+                    }
+                    if ev.receiver_count() > 0 {
+                        let _ = ev.send((method.to_string(), params.clone()));
+                    }
                 }
             }
             c.store(true, Ordering::SeqCst);
@@ -92,6 +98,7 @@ impl Cdp {
             next_id: AtomicU64::new(1),
             closed,
             reader,
+            events,
         })
     }
 
@@ -110,6 +117,12 @@ impl Cdp {
         let res = rx.await.unwrap_or_else(|_| Err(CLOSED.into()));
         self.pending.lock().unwrap().remove(&id);
         res
+    }
+
+    /// Every CDP event on this connection, for listeners added after connect
+    /// (`client.on(...)` in the Node server).
+    pub fn subscribe(&self) -> broadcast::Receiver<(String, Value)> {
+        self.events.subscribe()
     }
 
     pub fn close(&self) {

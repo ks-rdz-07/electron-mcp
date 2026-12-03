@@ -196,6 +196,32 @@
     }
   },
   {
+    "name": "get_logs",
+    "description": "Get captured stdout/stderr logs for a managed Electron process",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process id returned by start_app or attach"
+        },
+        "tail": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Optional number of trailing log chunks to return"
+        }
+      },
+      "required": [
+        "processId"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "get_console_messages",
     "description": "Get buffered page console/log/exception messages captured via CDP",
     "inputSchema": {
@@ -447,6 +473,81 @@
     }
   },
   {
+    "name": "pause",
+    "description": "Pause JavaScript execution on a target via Debugger.pause",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "resume",
+    "description": "Resume JavaScript execution on a target via Debugger.resume",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "cdp_command",
+    "description": "Execute an arbitrary Chrome DevTools Protocol method on a target (Domain.method)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "method": {
+          "type": "string",
+          "description": "CDP method name, e.g. \"Page.navigate\" or \"Runtime.evaluate\""
+        },
+        "targetId": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "page_info",
     "description": "Get URL, title, readyState, and userAgent for a page target",
     "inputSchema": {
@@ -604,6 +705,103 @@
     }
   },
   {
+    "name": "hover",
+    "description": "Move the pointer over a CSS selector (mouseover / hover menus). Does not click.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "selector": {
+          "type": "string",
+          "description": "CSS selector to hover"
+        },
+        "ref": {
+          "type": "string",
+          "description": "Accessibility element ref (e.g. 'e1', 'e12') from snapshot"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "scroll",
+    "description": "Scroll the page or an element. With a selector and no deltas, scrolls that element into view. With deltaY/deltaX, sends a mouse wheel at the element (or the viewport).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "selector": {
+          "type": "string",
+          "description": "Element to scroll into view, or the wheel target"
+        },
+        "deltaX": {
+          "type": "number",
+          "description": "Horizontal wheel delta. Positive scrolls right."
+        },
+        "deltaY": {
+          "type": "number",
+          "description": "Vertical wheel delta. Positive scrolls down. Default 400 when no selector."
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "drag",
+    "description": "Press on fromSelector, move to toSelector, and release. Also sends an HTML5 drag with text/plain dataTransfer so drop listeners receive the payload. Pass data to override the source text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "fromSelector": {
+          "type": "string"
+        },
+        "toSelector": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string",
+          "description": "text/plain payload. Defaults to the source element's text."
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fromSelector",
+        "toSelector"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
     "name": "type_text",
     "description": "Type text into the focused element (optionally click a selector first)",
     "inputSchema": {
@@ -687,6 +885,1035 @@
       },
       "required": [
         "key"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "set_console_live",
+    "description": "Enable/disable live MCP log notifications for console events (all levels when enabled; errors always notify)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "true to stream console events as MCP logs"
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "get_cookies",
+    "description": "Read cookies for the page (optionally filtered by URL)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "urls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "set_cookie",
+    "description": "Set a cookie on the page (provide url or domain; defaults to current location.href). file:// pages usually reject cookies unless you pass an http(s) url or domain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "secure": {
+          "type": "boolean"
+        },
+        "httpOnly": {
+          "type": "boolean"
+        },
+        "sameSite": {
+          "type": "string",
+          "enum": [
+            "Strict",
+            "Lax",
+            "None"
+          ]
+        },
+        "expires": {
+          "type": "number",
+          "description": "Unix time in seconds"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "delete_cookie",
+    "description": "Delete a cookie by name. Provide url or domain, same as set_cookie. Defaults url to the page location.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "get_storage",
+    "description": "Read localStorage or sessionStorage key/value pairs from the page",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "localStorage",
+            "sessionStorage"
+          ]
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "set_storage",
+    "description": "Write localStorage or sessionStorage entries (optionally clear first)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "localStorage",
+            "sessionStorage"
+          ]
+        },
+        "entries": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "clear": {
+          "type": "boolean"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "clear_buffers",
+    "description": "Clear buffered console messages, network events, process logs, ipc, and/or audits",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "console": {
+          "type": "boolean"
+        },
+        "network": {
+          "type": "boolean"
+        },
+        "logs": {
+          "type": "boolean"
+        },
+        "ipc": {
+          "type": "boolean"
+        },
+        "audits": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "snapshot",
+    "description": "Accessibility tree snapshot (roles/names) via CDP Accessibility.getFullAXTree — agent-friendly UI map",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "depth": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "vision",
+    "description": "One-shot app state: screenshot + page_info + recent console errors + network failures + windows",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "targetId": {
+          "type": "string"
+        },
+        "includeScreenshot": {
+          "type": "boolean",
+          "description": "Include base64 PNG (default true)"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "highlight",
+    "description": "Scroll a CSS selector into view and paint a CDP overlay highlight (auto-hides when durationMs > 0)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "selector": {
+          "type": "string"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "click_ax",
+    "description": "Click an element by accessibility name (optional role). Uses the AX tree, not CSS.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "name": {
+          "type": "string",
+          "description": "Accessible name, e.g. \"Go\" or \"Submit\""
+        },
+        "role": {
+          "type": "string",
+          "description": "AX role, e.g. \"button\" or \"link\""
+        },
+        "exact": {
+          "type": "boolean",
+          "description": "Require an exact name match"
+        },
+        "button": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "middle"
+          ]
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "type_ax",
+    "description": "Focus an element by accessibility name and insert text (optional clear)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "name": {
+          "type": "string",
+          "description": "Accessible name of the field"
+        },
+        "text": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "description": "AX role, e.g. \"textbox\""
+        },
+        "exact": {
+          "type": "boolean"
+        },
+        "clear": {
+          "type": "boolean"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "text"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "handle_dialog",
+    "description": "Auto accept or dismiss the next JavaScript dialogs (alert/confirm/prompt). clear:true disarms.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "accept",
+            "dismiss"
+          ]
+        },
+        "promptText": {
+          "type": "string",
+          "description": "Value when accepting a prompt"
+        },
+        "clear": {
+          "type": "boolean"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "assert_ui",
+    "description": "Check url/title/text/selector/console-error budget/expression. Returns pass:false with per-check detail (does not throw on a failed check).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "urlIncludes": {
+          "type": "string"
+        },
+        "titleIncludes": {
+          "type": "string"
+        },
+        "textIncludes": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "selectorHidden": {
+          "type": "string"
+        },
+        "maxConsoleErrors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expression": {
+          "type": "string",
+          "description": "JS expression that must be truthy"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "select_option",
+    "description": "Choose an option in a <select> by value or visible label, then fire input and change.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "selector": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string",
+          "description": "Option value attribute"
+        },
+        "label": {
+          "type": "string",
+          "description": "Visible option label"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "act_and_verify",
+    "description": "Composite action & assertion: performs a UI action (click, click_ax, type_text, type_ax), waits for network idle, verifies assertion (assert_ui), and captures a screenshot immediately if assertion fails.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "action": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "click",
+                "click_ax",
+                "type_text",
+                "type_ax"
+              ]
+            },
+            "selector": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "clear": {
+              "type": "boolean"
+            },
+            "pressEnter": {
+              "type": "boolean"
+            },
+            "role": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        "assertion": {
+          "type": "object",
+          "properties": {
+            "selector": {
+              "type": "string"
+            },
+            "selectorHidden": {
+              "type": "string"
+            },
+            "textIncludes": {
+              "type": "string"
+            },
+            "urlIncludes": {
+              "type": "string"
+            },
+            "titleIncludes": {
+              "type": "string"
+            },
+            "expression": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "waitForSelector": {
+          "type": "string"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "action",
+        "assertion"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "triage",
+    "description": "One-shot crash and failure triage: inspects page state, collects console errors, failed network calls, audit issues, log tail, and resolves the stack trace of the top exception.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "save_storage_state",
+    "description": "Export all page cookies, localStorage, and sessionStorage into a standardized JSON storage state artifact (Playwright-compatible format)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "path": {
+          "type": "string",
+          "description": "Optional destination file path. If omitted, saves to temporary artifact."
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "load_storage_state",
+    "description": "Restore page cookies, localStorage, and sessionStorage from a saved JSON storage state file or payload",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "path": {
+          "type": "string",
+          "description": "Path to storage state JSON file"
+        },
+        "state": {
+          "type": "object",
+          "additionalProperties": {},
+          "description": "Inline storage state object"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "fill_form",
+    "description": "Fill multiple input fields (text, password, checkboxes, radio buttons, dropdowns) and optionally submit in a single turn. Supports {{secret:ELECTRON_MCP_*}} resolution and accessibility refs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "fields": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "boolean",
+                  "number"
+                ]
+              }
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "description": "Label, placeholder, name, id, CSS selector, or ref (e.g. 'e1')"
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "boolean",
+                      "number"
+                    ]
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "select",
+                      "checkbox",
+                      "radio",
+                      "file"
+                    ]
+                  },
+                  "selector": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "description": "Form field specifications or mapping of field names to values"
+        },
+        "submit": {
+          "type": [
+            "string",
+            "boolean"
+          ],
+          "description": "Submit selector/name/ref, or true to auto-detect submit button"
+        },
+        "waitIdle": {
+          "type": "boolean",
+          "description": "Whether to wait for network idle after filling/submitting (default true)"
+        },
+        "expect": {
+          "type": "object",
+          "properties": {
+            "textIncludes": {
+              "type": "string"
+            },
+            "urlIncludes": {
+              "type": "string"
+            },
+            "titleIncludes": {
+              "type": "string"
+            },
+            "selector": {
+              "type": "string"
+            },
+            "selectorHidden": {
+              "type": "string"
+            },
+            "expression": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Optional UI assertion to verify post-submit outcome"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "responsive_theme_matrix",
+    "description": "Run a multi-theme (dark/light) and multi-viewport responsive sweep, verifying UI layout, detecting text clipping/horizontal overflow, and capturing screenshot artifacts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "themes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark"
+            ]
+          },
+          "description": "Themes to test (default ['light', 'dark'])"
+        },
+        "viewports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "height": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Viewport dimensions to test (default 800x600, 1280x800, 1920x1080)"
+        },
+        "checkOverflow": {
+          "type": "boolean",
+          "description": "Whether to detect elements overflowing viewport bounds (default true)"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "run_script",
+    "description": "Advanced server-side step runner & workflow engine: executes an array of tool steps sequentially with templating ({{vars.x}}, {{steps[0].result.x}}, {{secret:ELECTRON_MCP_KEY}}; only ELECTRON_MCP_* env vars), conditional branching (if), assertions (expect), automatic retries, diagnostic failure screenshots, and optional export to Playwright test specs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "script": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Human readable label for this step"
+                  },
+                  "tool": {
+                    "type": "string",
+                    "description": "MCP tool name to invoke (e.g. 'click_ax', 'type_text', 'assert_ui', 'wait_for')"
+                  },
+                  "args": {
+                    "type": "object",
+                    "additionalProperties": {},
+                    "description": "Arguments to pass to the tool. Supports {{vars.x}}, {{steps[0].result.x}}, and {{secret:ELECTRON_MCP_KEY}} templating (only ELECTRON_MCP_* environment variables can be read)."
+                  },
+                  "assign": {
+                    "type": "string",
+                    "description": "Variable name to store this step's output into for subsequent steps"
+                  },
+                  "if": {
+                    "type": "string",
+                    "description": "Conditional expression; step is skipped if falsy"
+                  },
+                  "expect": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "success",
+                          "error"
+                        ]
+                      },
+                      "contains": {
+                        "type": "string"
+                      },
+                      "equals": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "value": {}
+                        },
+                        "required": [
+                          "path"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "js": {
+                        "type": "string",
+                        "description": "JavaScript predicate expression evaluated with argument 'result'"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "retry": {
+                    "type": "object",
+                    "properties": {
+                      "maxAttempts": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 10
+                      },
+                      "delayMs": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "backoff": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "maxAttempts"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "timeoutMs": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "delayBeforeMs": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "delayAfterMs": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "onError": {
+                    "type": "string",
+                    "enum": [
+                      "abort",
+                      "continue"
+                    ],
+                    "description": "Whether to abort or continue script on step failure (default: abort)"
+                  }
+                },
+                "required": [
+                  "tool"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "string",
+              "description": "JSON array of steps or path to a .json script file on disk"
+            }
+          ],
+          "description": "Array of steps or path/JSON string to execute"
+        },
+        "variables": {
+          "type": "object",
+          "additionalProperties": {},
+          "description": "Initial variables map for {{vars.name}} interpolation"
+        },
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. If omitted, uses the single running app."
+        },
+        "stopOnFirstError": {
+          "type": "boolean",
+          "description": "Whether to halt script execution upon first step failure (default: true)"
+        },
+        "captureFailureArtifacts": {
+          "type": "boolean",
+          "description": "Whether to automatically capture screenshot artifacts and diagnostic logs on step failure (default: true)"
+        },
+        "exportAs": {
+          "type": "string",
+          "enum": [
+            "playwright",
+            "json"
+          ],
+          "description": "Export the executed steps as executable Playwright test code or JSON recipe"
+        },
+        "exportPath": {
+          "type": "string",
+          "description": "Optional file path on disk to save the exported test or JSON recipe"
+        }
+      },
+      "required": [
+        "script"
       ],
       "additionalProperties": false,
       "$schema": "http://json-schema.org/draft-07/schema#"

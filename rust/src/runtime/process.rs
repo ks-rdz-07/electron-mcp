@@ -56,6 +56,12 @@ pub struct State {
     pub in_flight: HashSet<String>,
     pub cdp_client: Option<Arc<Cdp>>,
     pub cdp_target_id: Option<String>,
+    pub audits: Vec<Value>,
+    pub ipc: Vec<Value>,
+    /// Secret values resolved from `{{secret:...}}`, masked in later output.
+    pub redacted: Vec<String>,
+    /// Accessibility refs (`e1`, and the backend id as a string) to backend node ids.
+    pub ax_refs: HashMap<String, i64>,
 }
 
 pub struct Proc {
@@ -75,6 +81,16 @@ pub struct Proc {
 }
 
 impl Proc {
+    /// Remember a resolved secret so later output masks it.
+    pub fn add_secret(&self, secret: &str) {
+        let mut st = self.st.lock().unwrap();
+        if !secret.is_empty() && !st.redacted.iter().any(|s| s == secret) {
+            st.redacted.push(secret.to_string());
+        }
+    }
+    pub fn secrets(&self) -> Vec<String> {
+        self.st.lock().unwrap().redacted.clone()
+    }
     pub fn status(&self) -> &'static str {
         self.st.lock().unwrap().status
     }
@@ -892,7 +908,7 @@ fn console_text(args: &Value) -> String {
 }
 
 /// `String(value)` for a returnByValue primitive or object.
-fn js_string(v: &Value) -> String {
+pub fn js_string(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Object(_) => "[object Object]".into(),
@@ -986,6 +1002,19 @@ fn monitor_handler(proc: Weak<Proc>, target_id: String) -> EventHandler {
                     entry.build(),
                     MAX_NETWORK,
                 );
+            }
+            "Audits.issueAdded" => {
+                let issue = &params["issue"];
+                let Some(code) = issue["code"].as_str().filter(|c| !c.is_empty()) else {
+                    return;
+                };
+                let entry = Obj::new()
+                    .set("timestamp", iso_now())
+                    .set("targetId", target_id.as_str())
+                    .set("code", code)
+                    .opt("details", issue.get("details").cloned())
+                    .build();
+                push_capped(&mut p.st.lock().unwrap().audits, entry, MAX_CONSOLE);
             }
             _ => {}
         }

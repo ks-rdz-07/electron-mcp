@@ -4,8 +4,18 @@ use std::process::ExitCode;
 
 const USAGE: &str = "Usage: electronjs-desktop-mcp-tool [--version|--help]";
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
+    // Tool futures nest deeply (run_script calls tools); the 2 MiB default
+    // stack overflows in debug builds.
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .thread_stack_size(8 << 20)
+        .build()
+        .expect("tokio runtime")
+        .block_on(run())
+}
+
+async fn run() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
         Some("version" | "--version" | "-v") => {
             println!("{VERSION}");
