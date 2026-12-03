@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - Rust port, stage 1 (`rust/`): the 18 knowledge tools over stdio, with ported tests and a parity test against the Node server. Not published yet; the npm package is unchanged.
+- Rust port, stage 2: the app lifecycle tools (`start_app`, `attach`, `attach_by_pid`, `find_apps`, `discover_apps`, `stop_app`, `list_apps`, `diagnose`, `doctor`), the core page tools (`list_targets`, `evaluate`, `screenshot`, `save_screenshot`, `get_console_messages`, `page_info`, `get_dom`, `query_selector`, `reload`, `navigate`, `wait_for`, `click`, `type_text`, `press_key`) and the `electron://server` resource, with console and network monitoring over a native CDP client. The parity test covers every ported tool, and a new Rust end-to-end test drives the fixture app in CI.
+
+### Fixed
+
+- `wait_for` with `hidden` failed with `ReferenceError: none is not defined` whenever the element existed; the visibility check now compares strings.
+- `press_key` typed every printable key twice (a `keyDown` with text, then a `char` event). It now sends the `keyDown` alone.
+- Console monitoring gave up on a page whose `Runtime.enable` took longer than 5 seconds (a slow first load), so `get_console_messages` stayed empty for that page. Each monitoring step now waits up to 15 seconds.
 
 ## [1.0.3] - 2026-12-03
 

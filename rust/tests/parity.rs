@@ -11,8 +11,13 @@
 //!   rmcp 3.12's `Tool` type has no such field. Name, description,
 //!   inputSchema and annotations are compared exactly.
 //! - Server `instructions`: Node sends the runtime instructions plus the
-//!   knowledge instructions; stage 1 has only the knowledge tools, so the Rust
+//!   knowledge instructions; until every runtime tool is ported the Rust
 //!   server sends the knowledge part alone.
+//! - Runtime tools: only cases that need no running Electron app are compared
+//!   here (no process, a closed port, a missing app path, argument errors).
+//!   `find_apps` and `doctor` report machine state (process list, Node
+//!   version, uptime), so for them only the error flag is compared. The
+//!   end-to-end test (`tests/e2e.rs`) drives a real app.
 //! - `isError: false` on success: rmcp writes it, the Node SDK omits it. The
 //!   flag is compared as a boolean.
 //! - Validation errors: both servers return `isError: true` with the same
@@ -123,6 +128,67 @@ fn servers() -> Option<(Client, Client)> {
 }
 
 const PREFIX: &str = "MCP error -32602: Input validation error: Invalid arguments for tool ";
+
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+/// Runtime tool calls that need no Electron app. Every runtime tool has one.
+fn runtime_cases() -> Vec<(&'static str, Value)> {
+    let port = free_port();
+    vec![
+        ("list_apps", json!({})),
+        ("list_targets", json!({})),
+        ("list_targets", json!({ "processId": "nope" })),
+        ("stop_app", json!({})),
+        ("stop_app", json!({ "processId": "nope" })),
+        ("diagnose", json!({ "processId": "nope" })),
+        (
+            "discover_apps",
+            json!({ "startPort": port, "endPort": port }),
+        ),
+        ("discover_apps", json!({ "startPort": 0 })),
+        ("attach", json!({ "debugPort": port })),
+        ("attach", json!({ "debugPort": 80 })),
+        ("attach_by_pid", json!({ "pid": 2_000_000_000u32 })),
+        ("attach_by_pid", json!({ "pid": -1 })),
+        (
+            "start_app",
+            json!({ "appPath": "no-such-electron-app-dir" }),
+        ),
+        ("start_app", json!({})),
+        ("find_apps", json!({})),
+        ("doctor", json!({ "sampleFreePort": false })),
+        ("get_console_messages", json!({})),
+        ("get_console_messages", json!({ "processId": "nope" })),
+        ("evaluate", json!({ "expression": "1" })),
+        ("evaluate", json!({})),
+        ("evaluate", json!({ "expression": "1", "role": "nope" })),
+        ("screenshot", json!({})),
+        ("screenshot", json!({ "quality": 101 })),
+        ("save_screenshot", json!({ "path": "shot.png" })),
+        ("get_dom", json!({})),
+        ("query_selector", json!({ "selector": "a" })),
+        ("query_selector", json!({ "selector": "a", "limit": 101 })),
+        ("reload", json!({})),
+        ("page_info", json!({ "processId": "nope" })),
+        ("navigate", json!({ "url": "about:blank" })),
+        ("wait_for", json!({})),
+        ("wait_for", json!({ "selector": "" })),
+        ("wait_for", json!({ "countSelector": "li" })),
+        ("wait_for", json!({ "selector": "a", "minCount": 2 })),
+        ("wait_for", json!({ "selector": "a" })),
+        ("click", json!({})),
+        ("click", json!({ "selector": "a", "button": "back" })),
+        ("type_text", json!({ "text": "x" })),
+        ("press_key", json!({ "key": "Enter" })),
+        ("press_key", json!({ "key": "a", "modifiers": ["Hyper"] })),
+    ]
+}
 
 fn cases() -> Vec<(&'static str, Value)> {
     let preload_raw = "const { contextBridge, ipcRenderer } = require('electron');\ncontextBridge.exposeInMainWorld('api', { ipcRenderer });\nipcRenderer.on('x', () => {});\nwindow.foo = 1;\nipcRenderer.sendSync('y');";
@@ -594,7 +660,7 @@ fn rust_server_matches_node_server() {
     let node_tools = node.request("tools/list", json!({}))["result"]["tools"].clone();
     let rust_tools = rust.request("tools/list", json!({}))["result"]["tools"].clone();
     let rust_tools = rust_tools.as_array().unwrap();
-    assert_eq!(rust_tools.len(), 18, "the Rust server lists 18 tools");
+    assert_eq!(rust_tools.len(), 41, "the Rust server lists 41 tools");
     for rt in rust_tools {
         let name = rt["name"].as_str().unwrap();
         let nt = node_tools
@@ -607,15 +673,43 @@ fn rust_server_matches_node_server() {
             assert_eq!(rt[field], nt[field], "{name}: {field} differs");
         }
     }
-    let knowledge_in_node = node_tools
+    // Same relative order as Node (runtime tools first, then knowledge tools).
+    let node_order: Vec<&Value> = node_tools
         .as_array()
         .unwrap()
         .iter()
-        .filter(|t| rust_tools.iter().any(|r| r["name"] == t["name"]))
-        .count();
-    assert_eq!(knowledge_in_node, 18);
+        .map(|t| &t["name"])
+        .filter(|n| rust_tools.iter().any(|r| &r["name"] == *n))
+        .collect();
+    let rust_order: Vec<&Value> = rust_tools.iter().map(|t| &t["name"]).collect();
+    assert_eq!(node_order, rust_order);
 
     let mut called = std::collections::HashSet::new();
+    for (name, args) in runtime_cases() {
+        called.insert(name);
+        let (nt, ne) = node.call(name, &args);
+        let (rt, re) = rust.call(name, &args);
+        assert_eq!(
+            ne, re,
+            "{name} {args}: isError differs
+node: {nt}
+rust: {rt}"
+        );
+        if matches!(name, "find_apps" | "doctor") {
+            continue;
+        }
+        if ne && nt.starts_with(PREFIX) {
+            let want = format!("{PREFIX}{name}:");
+            assert!(
+                nt.starts_with(&want) && rt.starts_with(&want),
+                "{name} {args}
+node: {nt}
+rust: {rt}"
+            );
+            continue;
+        }
+        assert_eq!(nt, rt, "{name} {args}: output differs");
+    }
     for (name, args) in cases() {
         called.insert(name);
         let (nt, ne) = node.call(name, &args);

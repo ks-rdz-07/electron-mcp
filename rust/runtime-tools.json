@@ -1,0 +1,698 @@
+[
+  {
+    "name": "start_app",
+    "description": "Start an Electron application with remote debugging enabled. Example: {\"appPath\":\"D:/apps/my-electron-app\",\"debugPort\":9222}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "appPath": {
+          "type": "string",
+          "description": "Path to the Electron app (directory or main script)"
+        },
+        "debugPort": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535,
+          "description": "Optional Chrome DevTools debugging port (default: random 9222-9999)"
+        },
+        "extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Optional extra Electron CLI args (e.g. [\"--no-sandbox\"] for CI/containers)"
+        },
+        "inspectMain": {
+          "type": "boolean",
+          "description": "If true, open a pinned --inspect port for main-process tools: evaluate_main, main_state, ipc_tap, get_ipc_log, webcontents_topology, open_deep_link, focus_window, set_window_bounds, get_clipboard, set_clipboard, get_downloads, set_permission"
+        }
+      },
+      "required": [
+        "appPath"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "attach",
+    "description": "Attach to an already-running Electron/Chromium app that was started with --remote-debugging-port. Example: {\"debugPort\":9222}",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "debugPort": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535,
+          "description": "Remote debugging port the app is listening on"
+        },
+        "name": {
+          "type": "string",
+          "description": "Optional friendly name for this attached session"
+        }
+      },
+      "required": [
+        "debugPort"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "attach_by_pid",
+    "description": "Attach to a running Electron app by PID. Resolves the remote-debugging port from process arguments. App must have been started with --remote-debugging-port.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pid": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "OS process ID of the Electron app"
+        },
+        "name": {
+          "type": "string",
+          "description": "Optional friendly name for this attached session"
+        }
+      },
+      "required": [
+        "pid"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "find_apps",
+    "description": "Scan running OS processes for Electron apps. Returns PID, command, and any detected --remote-debugging-port / --inspect ports. Use to find targets for attach or attach_by_pid.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "discover_apps",
+    "description": "Scan a local port range (default: 9222-9235) for reachable Chrome DevTools Protocol endpoints. Useful when an app was started with an unknown debug port.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "startPort": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "endPort": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "stop_app",
+    "description": "Stop a process started by start_app, or detach bookkeeping for an attached session",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process id returned by start_app or attach. If omitted, uses the single running app."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "list_apps",
+    "description": "List Electron applications managed or attached by this server",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "diagnose",
+    "description": "Summarize process health: debug port reachability, target roles (page/worker/browser), recent console errors, and discovered local debug ports",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Optional process id; omit to diagnose all managed processes"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "doctor",
+    "description": "Local environment health check: package/node/platform, Electron binary, env flags, managed process count, optional free-port sample (localhost bind only)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sampleFreePort": {
+          "type": "boolean",
+          "description": "If true (default), allocate a free 127.0.0.1 port sample via bind; no remote network"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_console_messages",
+    "description": "Get buffered page console/log/exception messages captured via CDP",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "tail": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "level": {
+          "type": "string",
+          "description": "Optional filter, e.g. error, warning, log"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "list_targets",
+    "description": "List Chrome DevTools Protocol targets with role classification (page/worker/browser/other)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Optional process id; omit to list targets for all running apps"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "evaluate",
+    "description": "Evaluate JavaScript in an Electron target via CDP Runtime.evaluate. Defaults to the first page/renderer target.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "expression": {
+          "type": "string",
+          "description": "JavaScript expression to evaluate"
+        },
+        "targetId": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "page",
+            "worker",
+            "browser",
+            "other"
+          ],
+          "description": "Preferred target role when targetId is omitted (default page)"
+        },
+        "returnByValue": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "screenshot",
+    "description": "Capture a PNG/JPEG screenshot of a page target via Page.captureScreenshot (optional CSS selector clips to element bounds)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "targetId": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "png",
+            "jpeg"
+          ]
+        },
+        "quality": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "selector": {
+          "type": "string",
+          "description": "Optional CSS selector — capture only that element's bounding box"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "save_screenshot",
+    "description": "Capture a screenshot and write it to a local file path (PNG/JPEG); optional selector clips to element",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "path": {
+          "type": "string",
+          "description": "Absolute or relative file path to write"
+        },
+        "targetId": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "png",
+            "jpeg"
+          ]
+        },
+        "quality": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "selector": {
+          "type": "string",
+          "description": "Optional CSS selector — capture only that element's bounding box"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "get_dom",
+    "description": "Read documentElement.outerHTML or a specific element's outerHTML",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "selector": {
+          "type": "string",
+          "description": "Optional CSS selector; omit for full documentElement.outerHTML"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "query_selector",
+    "description": "Query DOM nodes with document.querySelectorAll and return tag/id/class/text summary",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "selector": {
+          "type": "string",
+          "description": "CSS selector"
+        },
+        "targetId": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "reload",
+    "description": "Reload a page target (or all page targets) in an Electron app",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "targetId": {
+          "type": "string"
+        },
+        "ignoreCache": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "page_info",
+    "description": "Get URL, title, readyState, and userAgent for a page target",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "navigate",
+    "description": "Navigate a page target to a URL (Page.navigate) and optionally wait for load",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "url": {
+          "type": "string",
+          "description": "Absolute or app URL to navigate to"
+        },
+        "targetId": {
+          "type": "string"
+        },
+        "waitUntilLoad": {
+          "type": "boolean"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 120000
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "wait_for",
+    "description": "Wait until a selector exists/hides/enables, text/URL/console matches, or node count is met",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "selector": {
+          "type": "string",
+          "description": "CSS selector that must exist"
+        },
+        "hidden": {
+          "type": "string",
+          "description": "CSS selector that must be absent or not visible"
+        },
+        "enabled": {
+          "type": "string",
+          "description": "CSS selector that must exist and not be disabled"
+        },
+        "countSelector": {
+          "type": "string",
+          "description": "CSS selector to count (use with minCount)"
+        },
+        "minCount": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Minimum matches required for countSelector"
+        },
+        "text": {
+          "type": "string",
+          "description": "Text that must appear in document.body"
+        },
+        "urlIncludes": {
+          "type": "string",
+          "description": "Substring that location.href must include"
+        },
+        "consoleIncludes": {
+          "type": "string",
+          "description": "Substring that a buffered console message must include"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 120000
+        },
+        "screenshotOnTimeout": {
+          "type": "boolean",
+          "description": "If true, save a PNG to the OS temp dir when wait times out"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "click",
+    "description": "Click the center of a CSS selector via CDP Input.dispatchMouseEvent",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "selector": {
+          "type": "string",
+          "description": "CSS selector to click"
+        },
+        "ref": {
+          "type": "string",
+          "description": "Accessibility element ref (e.g. 'e1', 'e12') from snapshot"
+        },
+        "targetId": {
+          "type": "string"
+        },
+        "button": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right",
+            "middle"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "type_text",
+    "description": "Type text into the focused element (optionally click a selector first)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "text": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string",
+          "description": "Optional CSS selector to focus before typing"
+        },
+        "ref": {
+          "type": "string",
+          "description": "Optional accessibility element ref from snapshot"
+        },
+        "clear": {
+          "type": "boolean",
+          "description": "If true and selector/ref is set, clear the field first"
+        },
+        "pressEnter": {
+          "type": "boolean"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "press_key",
+    "description": "Press a key or shortcut (Enter, Escape, Tab, Arrow*, or a character) with optional modifiers",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "key": {
+          "type": "string",
+          "description": "Key name, e.g. \"Enter\", \"Escape\", \"a\", \"Tab\", \"ArrowDown\""
+        },
+        "selector": {
+          "type": "string",
+          "description": "Optional CSS selector to focus before keypress"
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Alt",
+              "Control",
+              "Meta",
+              "Shift"
+            ]
+          },
+          "description": "Modifier keys, e.g. [\"Control\"] for Ctrl+A"
+        },
+        "repeat": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 50
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  }
+]

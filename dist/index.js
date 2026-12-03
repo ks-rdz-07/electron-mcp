@@ -73624,7 +73624,7 @@ function wireMonitorEvents(electronProcess, targetId, client) {
     }
   });
 }
-var MONITOR_STEP_TIMEOUT_MS = 5e3;
+var MONITOR_STEP_TIMEOUT_MS = 15e3;
 async function ensureMonitoring(electronProcess, targetId) {
   if (electronProcess.status !== "running" || !electronProcess.debugPort) {
     return;
@@ -74602,9 +74602,9 @@ async function waitForCondition(electronProcess, options) {
 					if (!el) return true;
 					const style = window.getComputedStyle(el);
 					const hidden =
-						style.display === none ||
-						style.visibility === hidden ||
-						style.opacity === 0 ||
+						style.display === "none" ||
+						style.visibility === "hidden" ||
+						style.opacity === "0" ||
 						el.getClientRects().length === 0;
 					return hidden;
 				})()`
@@ -74758,20 +74758,6 @@ async function pressKey(electronProcess, key, options = {}) {
         text: mapped.text
       }
     );
-    if (mapped.text && modifiers.length === 0) {
-      await executeCDPCommand(
-        electronProcess,
-        target.id,
-        "Input.dispatchKeyEvent",
-        {
-          type: "char",
-          modifiers: modifierBits,
-          key: mapped.key,
-          code: mapped.code,
-          text: mapped.text
-        }
-      );
-    }
     await executeCDPCommand(
       electronProcess,
       target.id,

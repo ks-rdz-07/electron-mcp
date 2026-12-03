@@ -1376,7 +1376,7 @@ function wireMonitorEvents(
  * Monitoring is best-effort per target and already skips and logs on error, so
  * treating "never answered" as "failed" is the behaviour already intended.
  */
-export const MONITOR_STEP_TIMEOUT_MS = 5000;
+export const MONITOR_STEP_TIMEOUT_MS = 15_000;
 
 export async function ensureMonitoring(
 	electronProcess: ElectronProcess,
@@ -2802,9 +2802,9 @@ export async function waitForCondition(
 					if (!el) return true;
 					const style = window.getComputedStyle(el);
 					const hidden =
-						style.display === none ||
-						style.visibility === hidden ||
-						style.opacity === 0 ||
+						style.display === "none" ||
+						style.visibility === "hidden" ||
+						style.opacity === "0" ||
 						el.getClientRects().length === 0;
 					return hidden;
 				})()`,
@@ -2992,20 +2992,6 @@ export async function pressKey(
 				text: mapped.text,
 			},
 		);
-		if (mapped.text && modifiers.length === 0) {
-			await executeCDPCommand(
-				electronProcess,
-				target.id,
-				"Input.dispatchKeyEvent",
-				{
-					type: "char",
-					modifiers: modifierBits,
-					key: mapped.key,
-					code: mapped.code,
-					text: mapped.text,
-				},
-			);
-		}
 		await executeCDPCommand(
 			electronProcess,
 			target.id,

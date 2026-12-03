@@ -251,7 +251,7 @@ impl<'a> Args<'a> {
 }
 
 /// Validate `value` against the subset of JSON Schema the tool schemas use
-/// (type, properties, required, enum, maxLength, pattern, minimum, maximum,
+/// (type, properties, required, enum, maxLength, pattern, minimum, exclusiveMinimum, maximum,
 /// items, maxItems). Unknown properties are ignored, as zod strips them.
 /// Returns a zod-style message for the first failure.
 pub fn validate(schema: &Value, value: Option<&Value>, path: &str) -> Result<(), String> {
@@ -316,6 +316,14 @@ pub fn validate(schema: &Value, value: Option<&Value>, path: &str) -> Result<(),
             {
                 return Err(at(format!(
                     "Too small: expected number to be >={}",
+                    num(min)
+                )));
+            }
+            if let Some(min) = schema.get("exclusiveMinimum").and_then(Value::as_f64)
+                && f <= min
+            {
+                return Err(at(format!(
+                    "Too small: expected number to be >{}",
                     num(min)
                 )));
             }
