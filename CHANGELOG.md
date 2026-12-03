@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `restore_electron_mocks` with only `module` restored every mock, not just that module's (the filter needed both `module` and `method`). `module` alone now restores that module's mocks, and `method` alone that method in every module.
 - `electron_security_audit` read the executable path the app under audit reported (`app.getPath("exe")`) from any location to check the binary fuses. The path now goes through the path guard; when the guard refuses it (for example under `Program Files`, or outside `ELECTRON_MCP_OUTPUT_ROOTS`), `fuses` is `{ status: "unchecked", reason }` instead of being read.
 - The `electron://logs/{id}`, `electron://console/{id}` and `electron://process/{id}` resources, `get_ipc_log`, `ipc_schema_inference` and `repro_bundle` returned resolved `{{secret:...}}` values unmasked (`get_logs` and the network tools already masked them). They now mask them, and `repro_bundle` removes the temporary MHTML and HAR files it reads back.
+- `ipc_fuzz_and_verify` sent its probes (and its health checks, as did `repro_bundle` and `offline_resilience_check`) to the page target it had picked, so the script ran in the renderer and never reached the main process. It now targets the main process unless the caller gives a `targetId`. It also ignored `iterations` and `timeoutMs`; both are honoured now (default 6 vectors, 2000 ms per probe).
 
 ## [1.0.4] - 2026-12-03
 

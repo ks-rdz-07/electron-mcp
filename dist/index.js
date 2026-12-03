@@ -79487,7 +79487,7 @@ async function createReproBundle(proc, options = {}) {
   );
   let health = { status: "healthy", memory: {}, crashes: [], hangs: [] };
   try {
-    health = await withTimeout(getProcessHealth(proc, target.id), 5e3, "getProcessHealth").catch(() => null) || health;
+    health = await withTimeout(getProcessHealth(proc), 5e3, "getProcessHealth").catch(() => null) || health;
   } catch {
   }
   let mainState = null;
@@ -79884,7 +79884,7 @@ async function runOfflineResilienceCheck(proc, options = {}) {
   const postFaultErrors = proc.consoleMessages.filter((c) => c.level === "error").slice(preConsoleErrors).map((c) => c.text);
   let healthDuringFault = { status: "healthy" };
   try {
-    healthDuringFault = await getProcessHealth(proc, target.id);
+    healthDuringFault = await getProcessHealth(proc);
   } catch {
   }
   await emulateNetwork(proc, { clear: true, targetId: target.id }).catch(() => {
@@ -79897,7 +79897,7 @@ async function runOfflineResilienceCheck(proc, options = {}) {
   const postRecoveryInfo = await getPageInfo(proc, target.id);
   let postHealth = { status: "healthy" };
   try {
-    postHealth = await getProcessHealth(proc, target.id);
+    postHealth = await getProcessHealth(proc);
   } catch {
   }
   const survived = healthDuringFault.status !== "crashed" && postHealth.status !== "crashed";
@@ -80039,7 +80039,7 @@ async function runResponsiveThemeMatrix(proc, options = {}) {
 }
 async function fuzzIpcChannels(proc, options = {}) {
   await updateCDPTargets(proc);
-  const target = pickPageTarget(proc, options.targetId);
+  pickPageTarget(proc, options.targetId);
   let channels = options.channels || [];
   if (channels.length === 0) {
     try {
@@ -80064,14 +80064,18 @@ async function fuzzIpcChannels(proc, options = {}) {
   let totalProbes = 0;
   let crashes = 0;
   for (const channel of channels) {
-    for (const vec of vectors) {
+    for (const vec of vectors.slice(0, options.iterations ?? vectors.length)) {
       totalProbes++;
       try {
-        await invokeIpcHandler(proc, {
-          channel,
-          args: [vec.payload],
-          targetId: target.id
-        });
+        await withTimeout(
+          invokeIpcHandler(proc, {
+            channel,
+            args: [vec.payload],
+            targetId: options.targetId
+          }),
+          options.timeoutMs ?? 2e3,
+          "ipc_invoke probe"
+        );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes("crash") || msg.includes("disconnect") || msg.includes("destroyed")) {
@@ -80083,7 +80087,7 @@ async function fuzzIpcChannels(proc, options = {}) {
         }
       }
       try {
-        const health = await getProcessHealth(proc, target.id);
+        const health = await getProcessHealth(proc);
         if (health.status === "crashed") {
           crashes++;
           unhandledExceptions.push({

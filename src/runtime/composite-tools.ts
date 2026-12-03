@@ -209,7 +209,7 @@ export async function createReproBundle(
 	// 5. Process Health & Main state
 	let health: any = { status: "healthy", memory: {}, crashes: [], hangs: [] };
 	try {
-		health = (await withTimeout(getProcessHealth(proc, target.id), 5000, "getProcessHealth").catch(() => null)) || health;
+		health = (await withTimeout(getProcessHealth(proc), 5000, "getProcessHealth").catch(() => null)) || health;
 	} catch {
 		// skip
 	}
@@ -772,7 +772,7 @@ export async function runOfflineResilienceCheck(
 
 	let healthDuringFault: any = { status: "healthy" };
 	try {
-		healthDuringFault = await getProcessHealth(proc, target.id);
+		healthDuringFault = await getProcessHealth(proc);
 	} catch {
 		// skip
 	}
@@ -788,7 +788,7 @@ export async function runOfflineResilienceCheck(
 	const postRecoveryInfo = await getPageInfo(proc, target.id);
 	let postHealth: any = { status: "healthy" };
 	try {
-		postHealth = await getProcessHealth(proc, target.id);
+		postHealth = await getProcessHealth(proc);
 	} catch {
 		// skip
 	}
@@ -1021,7 +1021,7 @@ export async function fuzzIpcChannels(
 	options: IpcFuzzOptions = {},
 ): Promise<IpcFuzzResult> {
 	await updateCDPTargets(proc);
-	const target = pickPageTarget(proc, options.targetId);
+	pickPageTarget(proc, options.targetId);
 
 	// 1. Resolve channels to fuzz
 	let channels = options.channels || [];
@@ -1053,15 +1053,21 @@ export async function fuzzIpcChannels(
 	let totalProbes = 0;
 	let crashes = 0;
 
+	// The handlers and process health live in the main process, so a target id
+	// is only passed when the caller gave one (a page id would run them in the renderer).
 	for (const channel of channels) {
-		for (const vec of vectors) {
+		for (const vec of vectors.slice(0, options.iterations ?? vectors.length)) {
 			totalProbes++;
 			try {
-				await invokeIpcHandler(proc, {
-					channel,
-					args: [vec.payload],
-					targetId: target.id,
-				});
+				await withTimeout(
+					invokeIpcHandler(proc, {
+						channel,
+						args: [vec.payload],
+						targetId: options.targetId,
+					}),
+					options.timeoutMs ?? 2000,
+					"ipc_invoke probe",
+				);
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : String(err);
 				if (msg.includes("crash") || msg.includes("disconnect") || msg.includes("destroyed")) {
@@ -1075,7 +1081,7 @@ export async function fuzzIpcChannels(
 
 			// Check process health post-probe
 			try {
-				const health = await getProcessHealth(proc, target.id);
+				const health = await getProcessHealth(proc);
 				if (health.status === "crashed") {
 					crashes++;
 					unhandledExceptions.push({
