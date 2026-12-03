@@ -2685,6 +2685,9 @@ export async function typeText(
 		pressEnter?: boolean;
 	} = {},
 ): Promise<{ targetId: string; typed: string }> {
+	const { resolved, masked } = resolveSecretPlaceholders(text, (s) =>
+		electronProcess.redactedSecrets.add(s),
+	);
 	await updateCDPTargets(electronProcess);
 	const target = pickPageTarget(electronProcess, options.targetId);
 
@@ -2707,7 +2710,7 @@ export async function typeText(
 	}
 
 	await executeCDPCommand(electronProcess, target.id, "Input.insertText", {
-		text,
+		text: resolved,
 	});
 
 	if (options.pressEnter) {
@@ -2735,7 +2738,7 @@ export async function typeText(
 		);
 	}
 
-	return { targetId: target.id, typed: text };
+	return { targetId: target.id, typed: masked };
 }
 
 export async function waitForCondition(

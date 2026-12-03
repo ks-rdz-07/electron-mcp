@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- `run_script` returned resolved `{{secret:...}}` values in its report (the step `args` and `vars`). The report now masks them.
+- `run_script` `if` and `expect.js` predicates ran in the server process, so an expression could read any environment variable (for example by throwing it as an error message) despite the `ELECTRON_MCP_*` rule. They now run in a separate V8 context that holds only a JSON copy of the data, with a 1 second limit.
+- `type_text` with `selector` typed `{{secret:...}}` placeholders literally; only the `ref` form resolved them. Both now resolve and mask them.
+- `fill_form` clicked the middle of the page instead of the element when a checkbox or the submit button was given as an accessibility ref.
+
 ## [1.0.4] - 2026-12-03
 
 ### Added
