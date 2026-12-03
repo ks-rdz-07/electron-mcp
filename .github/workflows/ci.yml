@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: ["20", "22"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      ELECTRON_MCP_NO_SANDBOX: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Committed dist is up to date
+        shell: bash
+        run: npm run build && git diff --exit-code -- dist
+      - run: npm test
+      - run: npm run pack:check
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
+      - name: End-to-end against a real Electron app (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:e2e
+      - name: End-to-end against a real Electron app (Windows)
+        if: runner.os == 'Windows'
+        run: npm run test:e2e
