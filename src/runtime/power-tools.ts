@@ -754,7 +754,10 @@ export async function getIpcLog(
 		options.tail != null
 			? electronProcess.ipcEntries.slice(-options.tail)
 			: electronProcess.ipcEntries;
-	return { processId: electronProcess.id, entries };
+	return {
+		processId: electronProcess.id,
+		entries: redactSecretsDeep(entries, electronProcess.redactedSecrets),
+	};
 }
 
 function byteSimilarity(a: Buffer, b: Buffer): number {
@@ -4181,13 +4184,16 @@ export async function inferIpcSchemas(
 		"}",
 	].join("\n");
 
-	return {
-		processId: electronProcess.id,
-		channelCount: channelsMap.size,
-		totalEntries: entries.length,
-		channels: resultChannels,
-		typescriptDeclarations,
-	};
+	return redactSecretsDeep(
+		{
+			processId: electronProcess.id,
+			channelCount: channelsMap.size,
+			totalEntries: entries.length,
+			channels: resultChannels,
+			typescriptDeclarations,
+		},
+		electronProcess.redactedSecrets,
+	);
 }
 
 // ============================================================================

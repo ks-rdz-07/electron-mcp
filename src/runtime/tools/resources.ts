@@ -4,13 +4,26 @@ import { SERVER_VERSION, startedAt } from "../server-info.js";
 import { log } from "../log.js";
 import { getArtifact, listArtifacts, readArtifactContent } from "../artifacts.js";
 import {
+	type ElectronProcess,
 	getAllProcesses,
 	getElectronDebugInfo,
 	getProcess,
 	isConsoleLiveLoggingEnabled,
 	listProcesses,
+	redactSecretsDeep,
+	redactSecretsString,
 	updateCDPTargets,
 } from "../process-manager.js";
+
+/** electron://logs/{id}: the captured logs, with resolved {{secret:...}} values masked. */
+export function logsResourceText(proc: ElectronProcess): string {
+	return redactSecretsString(proc.logs.join(""), proc.redactedSecrets);
+}
+
+/** electron://console/{id}: the buffered console messages, with secrets masked. */
+export function consoleResourceText(proc: ElectronProcess): string {
+	return JSON.stringify(redactSecretsDeep(proc.consoleMessages, proc.redactedSecrets), null, 2);
+}
 
 export function registerResources(server: McpServer) {
 	server.resource(
@@ -149,7 +162,11 @@ export function registerResources(server: McpServer) {
 					{
 						uri: uri.href,
 						mimeType: "application/json",
-						text: JSON.stringify(debugInfo, null, 2),
+						text: JSON.stringify(
+							redactSecretsDeep(debugInfo, getProcess(processId)?.redactedSecrets),
+							null,
+							2,
+						),
 					},
 				],
 			};
@@ -183,7 +200,7 @@ export function registerResources(server: McpServer) {
 					{
 						uri: uri.href,
 						mimeType: "text/plain",
-						text: proc.logs.join(""),
+						text: logsResourceText(proc),
 					},
 				],
 			};
@@ -216,7 +233,7 @@ export function registerResources(server: McpServer) {
 					{
 						uri: uri.href,
 						mimeType: "application/json",
-						text: JSON.stringify(proc.consoleMessages, null, 2),
+						text: consoleResourceText(proc),
 					},
 				],
 			};

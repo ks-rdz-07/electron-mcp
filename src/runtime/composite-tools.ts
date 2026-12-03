@@ -13,6 +13,7 @@ import {
 	executeCDPCommand,
 	getPageInfo,
 	pickPageTarget,
+	redactSecretsString,
 	validateOutputPath,
 	resolveSecretPlaceholders,
 	typeText,
@@ -132,6 +133,13 @@ export function createZipArchive(files: ZipEntry[]): Buffer {
 // 1. REPRO BUNDLE (Zero-Repro Bug Investigation Artifact)
 // ============================================================================
 
+/** Mask resolved {{secret:...}} values in the text files of a bundle. */
+export function redactZipEntries(files: ZipEntry[], secrets?: Set<string>): ZipEntry[] {
+	return files.map((f) =>
+		typeof f.content === "string" ? { ...f, content: redactSecretsString(f.content, secrets) } : f,
+	);
+}
+
 export type ReproBundleResult = {
 	processId: string;
 	path: string;
@@ -175,6 +183,7 @@ export async function createReproBundle(
 		const mhtmlRes = await withTimeout(captureMhtml(proc, undefined, target.id), 5000, "captureMhtml").catch(() => null);
 		if (mhtmlRes && mhtmlRes.path && fs.existsSync(mhtmlRes.path)) {
 			mhtmlText = fs.readFileSync(mhtmlRes.path, "utf8");
+			fs.rmSync(mhtmlRes.path, { force: true });
 		}
 	} catch {
 		mhtmlText = "<!-- MHTML capture unavailable -->";
@@ -186,6 +195,7 @@ export async function createReproBundle(
 		const harRes = await withTimeout(exportHar(proc), 5000, "exportHar").catch(() => null);
 		if (harRes && harRes.path && fs.existsSync(harRes.path)) {
 			harText = fs.readFileSync(harRes.path, "utf8");
+			fs.rmSync(harRes.path, { force: true });
 		}
 	} catch {
 		harText = JSON.stringify({ log: { entries: [] } });
@@ -318,7 +328,8 @@ ${
 		zipFiles.push({ name: "network.har", content: harText });
 	}
 
-	const zipBuffer = createZipArchive(zipFiles);
+	const maskedFiles = redactZipEntries(zipFiles, proc.redactedSecrets);
+	const zipBuffer = createZipArchive(maskedFiles);
 	const defaultFilename = path.join(os.tmpdir(), `repro-bundle-${proc.id}-${Date.now()}.zip`);
 	const outputPath = validateOutputPath(options.outputPath || defaultFilename);
 
@@ -337,7 +348,7 @@ ${
 		path: outputPath,
 		bundleZipPath: outputPath,
 		artifactUri: `electron://artifact/${artifact.id}`,
-		reportMarkdown,
+		reportMarkdown: redactSecretsString(reportMarkdown, proc.redactedSecrets),
 		summary: {
 			health: health.status,
 			consoleErrors: errorMessages.length,

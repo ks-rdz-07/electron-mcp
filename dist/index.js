@@ -76768,7 +76768,10 @@ async function getIpcLog(electronProcess, options = {}) {
     }
   }
   const entries = options.tail != null ? electronProcess.ipcEntries.slice(-options.tail) : electronProcess.ipcEntries;
-  return { processId: electronProcess.id, entries };
+  return {
+    processId: electronProcess.id,
+    entries: redactSecretsDeep(entries, electronProcess.redactedSecrets)
+  };
 }
 function byteSimilarity(a, b) {
   const n = Math.min(a.length, b.length);
@@ -79308,13 +79311,16 @@ async function inferIpcSchemas(electronProcess, options = {}) {
     ...tsSignatures,
     "}"
   ].join("\n");
-  return {
-    processId: electronProcess.id,
-    channelCount: channelsMap.size,
-    totalEntries: entries.length,
-    channels: resultChannels,
-    typescriptDeclarations
-  };
+  return redactSecretsDeep(
+    {
+      processId: electronProcess.id,
+      channelCount: channelsMap.size,
+      totalEntries: entries.length,
+      channels: resultChannels,
+      typescriptDeclarations
+    },
+    electronProcess.redactedSecrets
+  );
 }
 async function checkMemoryLeaks(electronProcess, options = {}) {
   await updateCDPTargets(electronProcess);
@@ -79439,6 +79445,11 @@ function createZipArchive(files) {
   eocd.writeUInt16LE(0, 20);
   return Buffer.concat([...localHeaders, ...centralHeaders, eocd]);
 }
+function redactZipEntries(files, secrets) {
+  return files.map(
+    (f) => typeof f.content === "string" ? { ...f, content: redactSecretsString(f.content, secrets) } : f
+  );
+}
 async function createReproBundle(proc, options = {}) {
   await updateCDPTargets(proc);
   const target = pickPageTarget(proc, options.targetId);
@@ -79456,6 +79467,7 @@ async function createReproBundle(proc, options = {}) {
     const mhtmlRes = await withTimeout(captureMhtml(proc, void 0, target.id), 5e3, "captureMhtml").catch(() => null);
     if (mhtmlRes && mhtmlRes.path && fs5.existsSync(mhtmlRes.path)) {
       mhtmlText = fs5.readFileSync(mhtmlRes.path, "utf8");
+      fs5.rmSync(mhtmlRes.path, { force: true });
     }
   } catch {
     mhtmlText = "<!-- MHTML capture unavailable -->";
@@ -79465,6 +79477,7 @@ async function createReproBundle(proc, options = {}) {
     const harRes = await withTimeout(exportHar(proc), 5e3, "exportHar").catch(() => null);
     if (harRes && harRes.path && fs5.existsSync(harRes.path)) {
       harText = fs5.readFileSync(harRes.path, "utf8");
+      fs5.rmSync(harRes.path, { force: true });
     }
   } catch {
     harText = JSON.stringify({ log: { entries: [] } });
@@ -79562,7 +79575,8 @@ ${mainState?.main?.versions ? `- **Electron Version:** \`${mainState.main.versio
   if (harText) {
     zipFiles.push({ name: "network.har", content: harText });
   }
-  const zipBuffer = createZipArchive(zipFiles);
+  const maskedFiles = redactZipEntries(zipFiles, proc.redactedSecrets);
+  const zipBuffer = createZipArchive(maskedFiles);
   const defaultFilename = path5.join(os4.tmpdir(), `repro-bundle-${proc.id}-${Date.now()}.zip`);
   const outputPath = validateOutputPath(options.outputPath || defaultFilename);
   fs5.mkdirSync(path5.dirname(outputPath), { recursive: true });
@@ -79578,7 +79592,7 @@ ${mainState?.main?.versions ? `- **Electron Version:** \`${mainState.main.versio
     path: outputPath,
     bundleZipPath: outputPath,
     artifactUri: `electron://artifact/${artifact.id}`,
-    reportMarkdown,
+    reportMarkdown: redactSecretsString(reportMarkdown, proc.redactedSecrets),
     summary: {
       health: health.status,
       consoleErrors: errorMessages.length,
@@ -83642,6 +83656,12 @@ Accessibility-first loop:
 }
 
 // src/runtime/tools/resources.ts
+function logsResourceText(proc) {
+  return redactSecretsString(proc.logs.join(""), proc.redactedSecrets);
+}
+function consoleResourceText(proc) {
+  return JSON.stringify(redactSecretsDeep(proc.consoleMessages, proc.redactedSecrets), null, 2);
+}
 function registerResources(server2) {
   server2.resource(
     "server",
@@ -83772,7 +83792,11 @@ function registerResources(server2) {
           {
             uri: uri.href,
             mimeType: "application/json",
-            text: JSON.stringify(debugInfo, null, 2)
+            text: JSON.stringify(
+              redactSecretsDeep(debugInfo, getProcess(processId)?.redactedSecrets),
+              null,
+              2
+            )
           }
         ]
       };
@@ -83805,7 +83829,7 @@ function registerResources(server2) {
           {
             uri: uri.href,
             mimeType: "text/plain",
-            text: proc.logs.join("")
+            text: logsResourceText(proc)
           }
         ]
       };
@@ -83837,7 +83861,7 @@ function registerResources(server2) {
           {
             uri: uri.href,
             mimeType: "application/json",
-            text: JSON.stringify(proc.consoleMessages, null, 2)
+            text: consoleResourceText(proc)
           }
         ]
       };
