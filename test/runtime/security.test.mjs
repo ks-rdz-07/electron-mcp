@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { resolveSecretPlaceholders, validateOutputPath } from "../../.tsbuild/runtime/process-manager.js";
+import { appEnv, resolveSecretPlaceholders, validateOutputPath } from "../../.tsbuild/runtime/process-manager.js";
 import { readFrameFile, resolveSourceMapping } from "../../.tsbuild/runtime/power-tools.js";
 import {
   evaluateCondition,
@@ -164,4 +164,16 @@ test("resolve_stack frame files go through the path guard", () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// evaluate_main, ipc_invoke and mock_electron_api run code in the app's main process.
+test("apps the server starts do not inherit ELECTRON_MCP_* variables", () => {
+  const env = appEnv({
+    ELECTRON_MCP_SECRET_APP: "s3cret",
+    electron_mcp_lower: "s3cret",
+    ELECTRON_MCP_NO_SANDBOX: "1",
+    PATH: "/bin",
+    ELECTRON_PATH: "/opt/electron",
+  });
+  assert.deepEqual(env, { PATH: "/bin", ELECTRON_PATH: "/opt/electron" });
 });

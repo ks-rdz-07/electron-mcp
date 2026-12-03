@@ -73031,6 +73031,11 @@ function readScriptEnv(name, env = process.env) {
   }
   return env[name];
 }
+function appEnv(env = process.env) {
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => !/^ELECTRON_MCP_/i.test(name))
+  );
+}
 function resolveSecretPlaceholders(text, onSecretResolved) {
   if (!text || typeof text !== "string") {
     return { resolved: text, masked: text };
@@ -73173,7 +73178,7 @@ async function startElectronApp(appPath, debugPort, extraArgs = [], options = {}
   const electronProc = spawn(electronPath, args, {
     stdio: ["ignore", "pipe", "pipe"],
     env: {
-      ...process.env,
+      ...appEnv(),
       ELECTRON_ENABLE_LOGGING: "1",
       // Prevent Windows console QuickEdit freezes when launched from a terminal.
       ELECTRON_NO_ATTACH_CONSOLE: "1"

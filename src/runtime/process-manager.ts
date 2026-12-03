@@ -610,6 +610,21 @@ export function readScriptEnv(
 	return env[name];
 }
 
+/**
+ * Environment for an app this server starts: the server's own, minus the
+ * ELECTRON_MCP_* variables (secrets for {{secret:X}} and the server's own
+ * settings). evaluate_main, ipc_invoke and mock_electron_api run code inside
+ * the app's main process, so an app that inherited them could be made to read
+ * and return them.
+ */
+export function appEnv(
+	env: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+	return Object.fromEntries(
+		Object.entries(env).filter(([name]) => !/^ELECTRON_MCP_/i.test(name)),
+	);
+}
+
 export function resolveSecretPlaceholders(
 	text: string,
 	onSecretResolved?: (secret: string) => void,
@@ -819,7 +834,7 @@ export async function startElectronApp(
 	const electronProc = spawn(electronPath, args, {
 		stdio: ["ignore", "pipe", "pipe"],
 		env: {
-			...process.env,
+			...appEnv(),
 			ELECTRON_ENABLE_LOGGING: "1",
 			// Prevent Windows console QuickEdit freezes when launched from a terminal.
 			ELECTRON_NO_ATTACH_CONSOLE: "1",

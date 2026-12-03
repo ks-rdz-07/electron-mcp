@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `resolve_stack` read a `file://` frame's source from any path, including credential files such as `~/.npmrc`. Frame files now go through the same path guard as tool output paths.
 - `perf_snapshot` passed the `targetId` to `stop_coverage` as its output path, so with a `targetId` it wrote a coverage file named after the target into the working folder.
 - `fill_form` clicked the middle of the page instead of the element when a checkbox or the submit button was given as an accessibility ref.
+- `start_app` passed the server's `ELECTRON_MCP_*` variables, including `{{secret:...}}` values, to the app it started, so `evaluate_main`, `ipc_invoke` or a `mock_electron_api` implementation could read them from `process.env` in the main process. They are now removed from the app's environment.
 
 ## [1.0.4] - 2026-12-03
 
