@@ -1,11 +1,11 @@
 {
-  "name": "@ks-rdz-07/electron-mcp",
-  "version": "1.0.1",
+  "name": "@ks-rdz-07/electronjs-desktop-mcp-tool",
+  "version": "1.0.2",
   "description": "One MCP server for Electron: drive and debug running apps over CDP, plus Electron security audits, IPC scaffolding, CSP/fuses config, build-error diagnosis and version migration",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "electron-mcp": "dist/index.js"
+    "electronjs-desktop-mcp-tool": "dist/index.js"
   },
   "files": [
     "dist/index.js",
@@ -39,11 +39,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ks-rdz-07/electron-mcp.git"
+    "url": "git+https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool.git"
   },
-  "homepage": "https://github.com/ks-rdz-07/electron-mcp#readme",
+  "homepage": "https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool#readme",
   "bugs": {
-    "url": "https://github.com/ks-rdz-07/electron-mcp/issues"
+    "url": "https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/issues"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -416,7 +416,7 @@ export async function stopCpuProfile(
 		filePath?.trim() ||
 		path.join(
 			os.tmpdir(),
-			`electron-mcp-cpu-${electronProcess.id}-${Date.now()}.cpuprofile`,
+			`electronjs-desktop-mcp-tool-cpu-${electronProcess.id}-${Date.now()}.cpuprofile`,
 		);
 	const resolved = validateOutputPath(out);
 	fs.mkdirSync(path.dirname(resolved), { recursive: true });
@@ -554,7 +554,7 @@ export async function takeHeapSnapshot(
 		filePath?.trim() ||
 		path.join(
 			os.tmpdir(),
-			`electron-mcp-heap-${electronProcess.id}-${Date.now()}.heapsnapshot`,
+			`electronjs-desktop-mcp-tool-heap-${electronProcess.id}-${Date.now()}.heapsnapshot`,
 		);
 	const resolved = validateOutputPath(out);
 	fs.mkdirSync(path.dirname(resolved), { recursive: true });
@@ -795,7 +795,7 @@ export async function diffScreenshot(
 	if (!currentPath) {
 		const tmp = path.join(
 			os.tmpdir(),
-			`electron-mcp-diff-${electronProcess.id}-${Date.now()}.png`,
+			`electronjs-desktop-mcp-tool-diff-${electronProcess.id}-${Date.now()}.png`,
 		);
 		captured = await withTimeout(
 			saveScreenshot(
@@ -1740,7 +1740,7 @@ export async function captureMhtml(
 		filePath?.trim() ||
 		path.join(
 			os.tmpdir(),
-			`electron-mcp-mhtml-${electronProcess.id}-${Date.now()}.mhtml`,
+			`electronjs-desktop-mcp-tool-mhtml-${electronProcess.id}-${Date.now()}.mhtml`,
 		);
 	const resolved = validateOutputPath(out);
 	fs.mkdirSync(path.dirname(resolved), { recursive: true });
@@ -2043,7 +2043,7 @@ export function networkEntriesToHar(entries: NetworkEntry[]): {
 	return {
 		log: {
 			version: "1.2",
-			creator: { name: "electron-mcp", version: "1.0.0" },
+			creator: { name: "electronjs-desktop-mcp-tool", version: "1.0.0" },
 			entries: harEntries,
 		},
 	};
@@ -2555,7 +2555,7 @@ export async function exportHar(
 		filePath?.trim() ||
 		path.join(
 			os.tmpdir(),
-			`electron-mcp-har-${electronProcess.id}-${Date.now()}.har`,
+			`electronjs-desktop-mcp-tool-har-${electronProcess.id}-${Date.now()}.har`,
 		);
 	const resolved = validateOutputPath(out);
 	const body = JSON.stringify(har, null, 2);
@@ -3146,7 +3146,7 @@ export async function getDownloads(
 ): Promise<Record<string, unknown>> {
 	const directory = options.directory
 		? validateOutputPath(options.directory)
-		: validateOutputPath(path.join(os.tmpdir(), "electron-mcp-downloads"));
+		: validateOutputPath(path.join(os.tmpdir(), "electronjs-desktop-mcp-tool-downloads"));
 	fs.mkdirSync(directory, { recursive: true });
 	const expression = `(() => {
 		try {
@@ -3517,7 +3517,7 @@ export async function printPdf(
 	if (!data) throw new Error("printToPDF returned no data");
 	const out =
 		options.path?.trim() ||
-		path.join(os.tmpdir(), `electron-mcp-page-${electronProcess.id}-${Date.now()}.pdf`);
+		path.join(os.tmpdir(), `electronjs-desktop-mcp-tool-page-${electronProcess.id}-${Date.now()}.pdf`);
 	const resolved = validateOutputPath(out);
 	fs.mkdirSync(path.dirname(resolved), { recursive: true });
 	const bytes = Buffer.from(data, "base64");
@@ -4148,7 +4148,7 @@ export async function inferIpcSchemas(
 	}
 
 	const typescriptDeclarations = [
-		"// Auto-inferred IPC contracts from electron-mcp",
+		"// Auto-inferred IPC contracts from electronjs-desktop-mcp-tool",
 		"export interface InferredIpcChannels {",
 		...tsSignatures,
 		"}",

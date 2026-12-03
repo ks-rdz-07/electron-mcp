@@ -21,7 +21,7 @@ const KNOWLEDGE_TOOLS = [
 const EXPECTED_RUNTIME = 111;
 const EXPECTED_TOTAL = EXPECTED_RUNTIME + KNOWLEDGE_TOOLS.length;
 
-// shell is needed on Windows only when the command is a .cmd shim (npx, electron-mcp.cmd).
+// shell is needed on Windows only when the command is a .cmd shim (npx, electronjs-desktop-mcp-tool.cmd).
 const child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"], shell: process.platform === "win32" && /\.cmd$|^npx$/i.test(command) });
 let buf = "";
 let stderr = "";
@@ -58,7 +58,7 @@ try {
     capabilities: {},
     clientInfo: { name: "smoke", version: "0" },
   });
-  check(init.serverInfo.name === "electron-mcp", `initialize: serverInfo ${init.serverInfo.name}@${init.serverInfo.version}`);
+  check(init.serverInfo.name === "electronjs-desktop-mcp-tool", `initialize: serverInfo ${init.serverInfo.name}@${init.serverInfo.version}`);
   child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
   const { tools } = await request(2, "tools/list");
   const names = tools.map((t) => t.name);

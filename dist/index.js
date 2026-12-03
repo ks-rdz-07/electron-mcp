@@ -72691,13 +72691,13 @@ function registerKnowledge(server2) {
 // src/runtime/log.ts
 var log = {
   info(message, ...args) {
-    console.error(`[electron-mcp] ${message}`, ...args);
+    console.error(`[electronjs-desktop-mcp-tool] ${message}`, ...args);
   },
   warn(message, ...args) {
-    console.error(`[electron-mcp:warn] ${message}`, ...args);
+    console.error(`[electronjs-desktop-mcp-tool:warn] ${message}`, ...args);
   },
   error(message, ...args) {
-    console.error(`[electron-mcp:error] ${message}`, ...args);
+    console.error(`[electronjs-desktop-mcp-tool:error] ${message}`, ...args);
   }
 };
 
@@ -74691,7 +74691,7 @@ async function waitForCondition(electronProcess, options) {
     try {
       const file2 = path.join(
         os.tmpdir(),
-        `electron-mcp-timeout-${electronProcess.id}-${Date.now()}.png`
+        `electronjs-desktop-mcp-tool-timeout-${electronProcess.id}-${Date.now()}.png`
       );
       const saved = await saveScreenshot(
         electronProcess,
@@ -75064,7 +75064,7 @@ async function stopTracing(electronProcess, filePath) {
   }
   const resolved = filePath ? validateOutputPath(filePath) : path.resolve(
     os.tmpdir(),
-    `electron-mcp-trace-${electronProcess.id}-${Date.now()}.json`
+    `electronjs-desktop-mcp-tool-trace-${electronProcess.id}-${Date.now()}.json`
   );
   fs.mkdirSync(path.dirname(resolved), { recursive: true });
   fs.writeFileSync(
@@ -75297,7 +75297,7 @@ function registerTool(server2, name, options, cb) {
 }
 
 // src/runtime/server-info.ts
-var SERVER_VERSION = true ? "1.0.1" : createRequire(import.meta.url)("../../package.json").version;
+var SERVER_VERSION = true ? "1.0.2" : createRequire(import.meta.url)("../../package.json").version;
 var startedAt = Date.now();
 function resolveElectronBinary() {
   const found = findElectronBinary();
@@ -76495,7 +76495,7 @@ async function stopCpuProfile(electronProcess, filePath) {
   }
   const out = filePath?.trim() || path4.join(
     os3.tmpdir(),
-    `electron-mcp-cpu-${electronProcess.id}-${Date.now()}.cpuprofile`
+    `electronjs-desktop-mcp-tool-cpu-${electronProcess.id}-${Date.now()}.cpuprofile`
   );
   const resolved = validateOutputPath(out);
   fs4.mkdirSync(path4.dirname(resolved), { recursive: true });
@@ -76599,7 +76599,7 @@ async function takeHeapSnapshot(electronProcess, filePath, targetId) {
   }
   const out = filePath?.trim() || path4.join(
     os3.tmpdir(),
-    `electron-mcp-heap-${electronProcess.id}-${Date.now()}.heapsnapshot`
+    `electronjs-desktop-mcp-tool-heap-${electronProcess.id}-${Date.now()}.heapsnapshot`
   );
   const resolved = validateOutputPath(out);
   fs4.mkdirSync(path4.dirname(resolved), { recursive: true });
@@ -76806,7 +76806,7 @@ async function diffScreenshot(electronProcess, options) {
   if (!currentPath) {
     const tmp = path4.join(
       os3.tmpdir(),
-      `electron-mcp-diff-${electronProcess.id}-${Date.now()}.png`
+      `electronjs-desktop-mcp-tool-diff-${electronProcess.id}-${Date.now()}.png`
     );
     captured = await withTimeout(
       saveScreenshot(
@@ -77536,7 +77536,7 @@ async function captureMhtml(electronProcess, filePath, targetId) {
   }
   const out = filePath?.trim() || path4.join(
     os3.tmpdir(),
-    `electron-mcp-mhtml-${electronProcess.id}-${Date.now()}.mhtml`
+    `electronjs-desktop-mcp-tool-mhtml-${electronProcess.id}-${Date.now()}.mhtml`
   );
   const resolved = validateOutputPath(out);
   fs4.mkdirSync(path4.dirname(resolved), { recursive: true });
@@ -77777,7 +77777,7 @@ function networkEntriesToHar(entries) {
   return {
     log: {
       version: "1.2",
-      creator: { name: "electron-mcp", version: "1.0.0" },
+      creator: { name: "electronjs-desktop-mcp-tool", version: "1.0.0" },
       entries: harEntries
     }
   };
@@ -78133,7 +78133,7 @@ async function exportHar(electronProcess, filePath) {
   const har = networkEntriesToHar(electronProcess.networkEntries);
   const out = filePath?.trim() || path4.join(
     os3.tmpdir(),
-    `electron-mcp-har-${electronProcess.id}-${Date.now()}.har`
+    `electronjs-desktop-mcp-tool-har-${electronProcess.id}-${Date.now()}.har`
   );
   const resolved = validateOutputPath(out);
   const body = JSON.stringify(har, null, 2);
@@ -78593,7 +78593,7 @@ async function writeClipboard(electronProcess, write) {
   return { processId: electronProcess.id, ...value };
 }
 async function getDownloads(electronProcess, options = {}) {
-  const directory = options.directory ? validateOutputPath(options.directory) : validateOutputPath(path4.join(os3.tmpdir(), "electron-mcp-downloads"));
+  const directory = options.directory ? validateOutputPath(options.directory) : validateOutputPath(path4.join(os3.tmpdir(), "electronjs-desktop-mcp-tool-downloads"));
   fs4.mkdirSync(directory, { recursive: true });
   const expression = `(() => {
 		try {
@@ -78930,7 +78930,7 @@ async function printPdf(electronProcess, options = {}) {
     data = await printPdfFromMain(electronProcess, options);
   }
   if (!data) throw new Error("printToPDF returned no data");
-  const out = options.path?.trim() || path4.join(os3.tmpdir(), `electron-mcp-page-${electronProcess.id}-${Date.now()}.pdf`);
+  const out = options.path?.trim() || path4.join(os3.tmpdir(), `electronjs-desktop-mcp-tool-page-${electronProcess.id}-${Date.now()}.pdf`);
   const resolved = validateOutputPath(out);
   fs4.mkdirSync(path4.dirname(resolved), { recursive: true });
   const bytes = Buffer.from(data, "base64");
@@ -79296,7 +79296,7 @@ async function inferIpcSchemas(electronProcess, options = {}) {
     };
   }
   const typescriptDeclarations = [
-    "// Auto-inferred IPC contracts from electron-mcp",
+    "// Auto-inferred IPC contracts from electronjs-desktop-mcp-tool",
     "export interface InferredIpcChannels {",
     ...tsSignatures,
     "}"
@@ -83071,7 +83071,7 @@ function generatePlaywrightCode(steps, appPath = ".") {
   const codeLines = [
     `import { test, expect, _electron as electron } from "@playwright/test";`,
     ``,
-    `test("automated electron workflow generated by electron-mcp", async () => {`,
+    `test("automated electron workflow generated by electronjs-desktop-mcp-tool", async () => {`,
     `  const electronApp = await electron.launch({`,
     `    args: [${JSON.stringify(appPath)}],`,
     `  });`,
@@ -83628,7 +83628,7 @@ function registerResources(server2) {
           mimeType: "application/json",
           text: JSON.stringify(
             {
-              name: "electron-mcp",
+              name: "electronjs-desktop-mcp-tool",
               version: SERVER_VERSION,
               uptimeMs: Date.now() - startedAt,
               node: process.version,
@@ -83971,14 +83971,14 @@ function registerRuntime(server2) {
 }
 
 // src/index.ts
-var USAGE = "Usage: electron-mcp [--version|--help]";
+var USAGE = "Usage: electronjs-desktop-mcp-tool [--version|--help]";
 var arg = process.argv[2];
 if (arg === "version" || arg === "--version" || arg === "-v") {
   console.log(SERVER_VERSION);
   process.exit(0);
 }
 if (arg === "--help" || arg === "-h") {
-  console.log(`electron-mcp: stdio MCP server for Electron. Start it from an MCP client.
+  console.log(`electronjs-desktop-mcp-tool: stdio MCP server for Electron. Start it from an MCP client.
 ${USAGE}`);
   process.exit(0);
 }
@@ -83988,7 +83988,7 @@ ${USAGE}`);
   process.exit(1);
 }
 var server = new McpServer(
-  { name: "electron-mcp", version: SERVER_VERSION },
+  { name: "electronjs-desktop-mcp-tool", version: SERVER_VERSION },
   {
     capabilities: { logging: {} },
     instructions: `${RUNTIME_INSTRUCTIONS}
@@ -83999,8 +83999,8 @@ ${SERVER_INSTRUCTIONS}`
 );
 registerRuntime(server);
 registerKnowledge(server);
-server.connect(new StdioServerTransport()).then(() => log.info(`electron-mcp ${SERVER_VERSION} running on stdio`)).catch((err) => {
-  process.stderr.write(`electron-mcp: ${err instanceof Error ? err.message : String(err)}
+server.connect(new StdioServerTransport()).then(() => log.info(`electronjs-desktop-mcp-tool ${SERVER_VERSION} running on stdio`)).catch((err) => {
+  process.stderr.write(`electronjs-desktop-mcp-tool: ${err instanceof Error ? err.message : String(err)}
 `);
   process.exit(1);
 });

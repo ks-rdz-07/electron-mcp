@@ -13,7 +13,7 @@ Fixes ship in a new tag. Pin to the latest one.
 
 **Do not open a public issue, discussion or pull request for a security problem.**
 
-Report it privately through GitHub: go to the [Security tab](https://github.com/ks-rdz-07/electron-mcp/security/advisories/new) and choose **Report a vulnerability**.
+Report it privately through GitHub: go to the [Security tab](https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/security/advisories/new) and choose **Report a vulnerability**.
 
 Please include:
 

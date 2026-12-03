@@ -2900,7 +2900,7 @@ export async function waitForCondition(
 		try {
 			const file = path.join(
 				os.tmpdir(),
-				`electron-mcp-timeout-${electronProcess.id}-${Date.now()}.png`,
+				`electronjs-desktop-mcp-tool-timeout-${electronProcess.id}-${Date.now()}.png`,
 			);
 			const saved = await saveScreenshot(
 				electronProcess,
@@ -3440,7 +3440,7 @@ export async function stopTracing(
 		? validateOutputPath(filePath)
 		: path.resolve(
 				os.tmpdir(),
-				`electron-mcp-trace-${electronProcess.id}-${Date.now()}.json`,
+				`electronjs-desktop-mcp-tool-trace-${electronProcess.id}-${Date.now()}.json`,
 			);
 	fs.mkdirSync(path.dirname(resolved), { recursive: true });
 	fs.writeFileSync(

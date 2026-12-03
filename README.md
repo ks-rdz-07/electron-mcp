@@ -1,10 +1,10 @@
-# electron-mcp
+# electronjs-desktop-mcp-tool
 
-[![CI](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/codeql.yml/badge.svg)](https://github.com/ks-rdz-07/electron-mcp/actions/workflows/codeql.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ks-rdz-07/electron-mcp/badge)](https://scorecard.dev/viewer/?uri=github.com/ks-rdz-07/electron-mcp)
-[![npm version](https://img.shields.io/npm/v/@ks-rdz-07/electron-mcp?logo=npm)](https://www.npmjs.com/package/@ks-rdz-07/electron-mcp)
-[![npm downloads](https://img.shields.io/npm/dm/@ks-rdz-07/electron-mcp)](https://www.npmjs.com/package/@ks-rdz-07/electron-mcp)
+[![CI](https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/actions/workflows/codeql.yml/badge.svg)](https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/ks-rdz-07/electronjs-desktop-mcp-tool/badge)](https://scorecard.dev/viewer/?uri=github.com/ks-rdz-07/electronjs-desktop-mcp-tool)
+[![npm version](https://img.shields.io/npm/v/@ks-rdz-07/electronjs-desktop-mcp-tool?logo=npm)](https://www.npmjs.com/package/@ks-rdz-07/electronjs-desktop-mcp-tool)
+[![npm downloads](https://img.shields.io/npm/dm/@ks-rdz-07/electronjs-desktop-mcp-tool)](https://www.npmjs.com/package/@ks-rdz-07/electronjs-desktop-mcp-tool)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20.11-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Electron](https://img.shields.io/badge/electron-up%20to%2045-47848F?logo=electron&logoColor=white)](https://www.electronjs.org)
@@ -12,16 +12,16 @@
 [![Runtime deps: 0](https://img.shields.io/badge/runtime%20deps-0-brightgreen)](package.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=electron-mcp&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBrcy1yZHotMDcvZWxlY3Ryb24tbWNwIl19)
-[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=electron-mcp&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40ks-rdz-07%2Felectron-mcp%22%5D%7D)
-[![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_Server-24bfa5?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=electron-mcp&quality=insiders&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40ks-rdz-07%2Felectron-mcp%22%5D%7D)
+[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=electronjs-desktop-mcp-tool&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBrcy1yZHotMDcvZWxlY3Ryb25qcy1kZXNrdG9wLW1jcC10b29sIl19)
+[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=electronjs-desktop-mcp-tool&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40ks-rdz-07%2Felectronjs-desktop-mcp-tool%22%5D%7D)
+[![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_Server-24bfa5?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=electronjs-desktop-mcp-tool&quality=insiders&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40ks-rdz-07%2Felectronjs-desktop-mcp-tool%22%5D%7D)
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server that lets an AI agent run, see, drive and debug Electron apps, and review Electron code for security and upgrade problems.
 
 - **Runtime tools (111):** start or attach to a running Electron app over the Chrome DevTools Protocol, then look at it (screenshot, accessibility snapshot, DOM), drive it (click, type, keys, drag), run JavaScript in the renderer or main process, and read console, network, IPC and performance data.
 - **Knowledge and audit tools (18, `electron_*`):** audit `BrowserWindow` options, preload and IPC code for security problems, scaffold IPC channels and preload bridges, generate CSP and fuses config, diagnose build errors, and produce version migration checklists. These are pure functions over the text you pass in. They never touch an app, a file or the network.
 
-One stdio server, one binary (`electron-mcp`), bundled into a single file with no runtime dependencies. Electron itself is optional and is never downloaded at install time.
+One stdio server, one binary (`electronjs-desktop-mcp-tool`), bundled into a single file with no runtime dependencies. Electron itself is optional and is never downloaded at install time.
 
 ## Contents
 
@@ -45,30 +45,30 @@ One stdio server, one binary (`electron-mcp`), bundled into a single file with n
 
 ## Install
 
-Published on npm as [`@ks-rdz-07/electron-mcp`](https://www.npmjs.com/package/@ks-rdz-07/electron-mcp).
+Published on npm as [`@ks-rdz-07/electronjs-desktop-mcp-tool`](https://www.npmjs.com/package/@ks-rdz-07/electronjs-desktop-mcp-tool).
 
 **Option 1: npx (no install)**
 
 ```sh
-npx -y @ks-rdz-07/electron-mcp
+npx -y @ks-rdz-07/electronjs-desktop-mcp-tool
 ```
 
-npx downloads the package on first run and caches it. To pin a version, use `@ks-rdz-07/electron-mcp@1.0.1`.
+npx downloads the package on first run and caches it. To pin a version, use `@ks-rdz-07/electronjs-desktop-mcp-tool@1.0.2`.
 
 **Option 2: global install**
 
 ```sh
-npm install -g @ks-rdz-07/electron-mcp
-electron-mcp --version
+npm install -g @ks-rdz-07/electronjs-desktop-mcp-tool
+electronjs-desktop-mcp-tool --version
 ```
 
-Then use `electron-mcp` as the command in your client config.
+Then use `electronjs-desktop-mcp-tool` as the command in your client config.
 
 **Option 3: local clone, run with plain node**
 
 ```sh
-git clone https://github.com/ks-rdz-07/electron-mcp.git
-node electron-mcp/dist/index.js --version
+git clone https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool.git
+node electronjs-desktop-mcp-tool/dist/index.js --version
 ```
 
 `dist/index.js` is committed and has no dependencies, so `npm install` is not needed just to run it. This form is the most reliable on Windows because it does not go through `npx` or a `.cmd` shim.
@@ -79,10 +79,10 @@ Every client below starts the same command. Pick the form that fits:
 
 | Form | `command` | `args` |
 |---|---|---|
-| npx (macOS / Linux) | `npx` | `["-y", "@ks-rdz-07/electron-mcp"]` |
-| npx (Windows) | `cmd` | `["/c", "npx", "-y", "@ks-rdz-07/electron-mcp"]` |
-| global install | `electron-mcp` (Windows: `cmd` with `["/c", "electron-mcp"]`) | `[]` |
-| local clone (any OS) | `node` | `["/path/to/electron-mcp/dist/index.js"]` |
+| npx (macOS / Linux) | `npx` | `["-y", "@ks-rdz-07/electronjs-desktop-mcp-tool"]` |
+| npx (Windows) | `cmd` | `["/c", "npx", "-y", "@ks-rdz-07/electronjs-desktop-mcp-tool"]` |
+| global install | `electronjs-desktop-mcp-tool` (Windows: `cmd` with `["/c", "electronjs-desktop-mcp-tool"]`) | `[]` |
+| local clone (any OS) | `node` | `["/path/to/electronjs-desktop-mcp-tool/dist/index.js"]` |
 
 > **Windows:** most clients cannot spawn `npx.cmd` directly. Use the `cmd /c` form or the local clone form. The examples below use the macOS / Linux npx form; swap in the Windows row where needed.
 
@@ -91,9 +91,9 @@ Most JSON-config clients take this block (only the file differs):
 ```json
 {
   "mcpServers": {
-    "electron-mcp": {
+    "electronjs-desktop-mcp-tool": {
       "command": "npx",
-      "args": ["-y", "@ks-rdz-07/electron-mcp"]
+      "args": ["-y", "@ks-rdz-07/electronjs-desktop-mcp-tool"]
     }
   }
 }
@@ -103,24 +103,24 @@ Most JSON-config clients take this block (only the file differs):
 <summary><b>Claude Code</b></summary>
 
 ```sh
-claude mcp add -s user electron-mcp -- npx -y @ks-rdz-07/electron-mcp
+claude mcp add -s user electronjs-desktop-mcp-tool -- npx -y @ks-rdz-07/electronjs-desktop-mcp-tool
 ```
 
 Windows (PowerShell or `cmd.exe`):
 
 ```powershell
-claude mcp add -s user electron-mcp -- cmd /c npx -y @ks-rdz-07/electron-mcp
-# or, after cloning to C:\tools\electron-mcp
-claude mcp add -s user electron-mcp -- node C:\tools\electron-mcp\dist\index.js
+claude mcp add -s user electronjs-desktop-mcp-tool -- cmd /c npx -y @ks-rdz-07/electronjs-desktop-mcp-tool
+# or, after cloning to C:\tools\electronjs-desktop-mcp-tool
+claude mcp add -s user electronjs-desktop-mcp-tool -- node C:\tools\electronjs-desktop-mcp-tool\dist\index.js
 ```
 
 From Git Bash, prefix with `MSYS_NO_PATHCONV=1`, otherwise Git Bash rewrites `/c` to `C:/` and the server will not start:
 
 ```sh
-MSYS_NO_PATHCONV=1 claude mcp add -s user electron-mcp -- cmd /c npx -y @ks-rdz-07/electron-mcp
+MSYS_NO_PATHCONV=1 claude mcp add -s user electronjs-desktop-mcp-tool -- cmd /c npx -y @ks-rdz-07/electronjs-desktop-mcp-tool
 ```
 
-Use `-s project` instead of `-s user` to write a shared `.mcp.json` in the repo. Check with `claude mcp list` (it should show `electron-mcp: ... - Connected`).
+Use `-s project` instead of `-s user` to write a shared `.mcp.json` in the repo. Check with `claude mcp list` (it should show `electronjs-desktop-mcp-tool: ... - Connected`).
 
 </details>
 
@@ -149,7 +149,7 @@ Click **Install in Cursor** at the top, or add the `mcpServers` block to `~/.cur
 Click **Install in VS Code** at the top, or run:
 
 ```sh
-code --add-mcp '{"name":"electron-mcp","command":"npx","args":["-y","@ks-rdz-07/electron-mcp"]}'
+code --add-mcp '{"name":"electronjs-desktop-mcp-tool","command":"npx","args":["-y","@ks-rdz-07/electronjs-desktop-mcp-tool"]}'
 ```
 
 Or add it to `.vscode/mcp.json` in the workspace (note the `servers` key):
@@ -157,10 +157,10 @@ Or add it to `.vscode/mcp.json` in the workspace (note the `servers` key):
 ```json
 {
   "servers": {
-    "electron-mcp": {
+    "electronjs-desktop-mcp-tool": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@ks-rdz-07/electron-mcp"]
+      "args": ["-y", "@ks-rdz-07/electronjs-desktop-mcp-tool"]
     }
   }
 }
@@ -179,15 +179,15 @@ Add the `mcpServers` block to `~/.codeium/windsurf/mcp_config.json`, then press 
 <summary><b>OpenAI Codex CLI</b></summary>
 
 ```sh
-codex mcp add electron-mcp -- npx -y @ks-rdz-07/electron-mcp
+codex mcp add electronjs-desktop-mcp-tool -- npx -y @ks-rdz-07/electronjs-desktop-mcp-tool
 ```
 
 Or in `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.electron-mcp]
+[mcp_servers.electronjs-desktop-mcp-tool]
 command = "npx"
-args = ["-y", "@ks-rdz-07/electron-mcp"]
+args = ["-y", "@ks-rdz-07/electronjs-desktop-mcp-tool"]
 ```
 
 </details>
@@ -196,7 +196,7 @@ args = ["-y", "@ks-rdz-07/electron-mcp"]
 <summary><b>Gemini CLI</b></summary>
 
 ```sh
-gemini mcp add -s user electron-mcp -- npx -y @ks-rdz-07/electron-mcp
+gemini mcp add -s user electronjs-desktop-mcp-tool -- npx -y @ks-rdz-07/electronjs-desktop-mcp-tool
 ```
 
 Or add the `mcpServers` block to `~/.gemini/settings.json` (or `.gemini/settings.json` in a project).
@@ -211,10 +211,10 @@ Run `/mcp add` inside `copilot`, or add to `~/.copilot/mcp-config.json`:
 ```json
 {
   "mcpServers": {
-    "electron-mcp": {
+    "electronjs-desktop-mcp-tool": {
       "type": "local",
       "command": "npx",
-      "args": ["-y", "@ks-rdz-07/electron-mcp"],
+      "args": ["-y", "@ks-rdz-07/electronjs-desktop-mcp-tool"],
       "tools": ["*"]
     }
   }
@@ -252,9 +252,9 @@ In `settings.json`:
 ```json
 {
   "context_servers": {
-    "electron-mcp": {
+    "electronjs-desktop-mcp-tool": {
       "command": "npx",
-      "args": ["-y", "@ks-rdz-07/electron-mcp"]
+      "args": ["-y", "@ks-rdz-07/electronjs-desktop-mcp-tool"]
     }
   }
 }
@@ -272,16 +272,16 @@ Settings → Tools → AI Assistant → Model Context Protocol (MCP) → Add →
 <details>
 <summary><b>Continue</b></summary>
 
-Create `.continue/mcpServers/electron-mcp.yaml`:
+Create `.continue/mcpServers/electronjs-desktop-mcp-tool.yaml`:
 
 ```yaml
-name: electron-mcp
+name: electronjs-desktop-mcp-tool
 version: 0.0.1
 schema: v1
 mcpServers:
-  - name: electron-mcp
+  - name: electronjs-desktop-mcp-tool
     command: npx
-    args: ["-y", "@ks-rdz-07/electron-mcp"]
+    args: ["-y", "@ks-rdz-07/electronjs-desktop-mcp-tool"]
 ```
 
 </details>
@@ -295,9 +295,9 @@ In `opencode.json` (project) or `~/.config/opencode/opencode.json`:
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "electron-mcp": {
+    "electronjs-desktop-mcp-tool": {
       "type": "local",
-      "command": ["npx", "-y", "@ks-rdz-07/electron-mcp"],
+      "command": ["npx", "-y", "@ks-rdz-07/electronjs-desktop-mcp-tool"],
       "enabled": true
     }
   }
@@ -310,7 +310,7 @@ In `opencode.json` (project) or `~/.config/opencode/opencode.json`:
 <summary><b>Goose</b></summary>
 
 ```sh
-goose session --with-extension "npx -y @ks-rdz-07/electron-mcp"
+goose session --with-extension "npx -y @ks-rdz-07/electronjs-desktop-mcp-tool"
 ```
 
 To keep it, run `goose configure` → Add Extension → Command-line Extension, and enter the same command.
@@ -348,7 +348,7 @@ Program tab → Install → Edit `mcp.json`, and add the `mcpServers` block.
 <details>
 <summary><b>Any other MCP client</b></summary>
 
-It is a standard stdio server: point the client at `npx -y @ks-rdz-07/electron-mcp` or `node /path/to/electron-mcp/dist/index.js`. No environment variables are required.
+It is a standard stdio server: point the client at `npx -y @ks-rdz-07/electronjs-desktop-mcp-tool` or `node /path/to/electronjs-desktop-mcp-tool/dist/index.js`. No environment variables are required.
 
 </details>
 

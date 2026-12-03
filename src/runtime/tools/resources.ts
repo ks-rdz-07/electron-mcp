@@ -28,7 +28,7 @@ export function registerResources(server: McpServer) {
 					mimeType: "application/json",
 					text: JSON.stringify(
 						{
-							name: "electron-mcp",
+							name: "electronjs-desktop-mcp-tool",
 							version: SERVER_VERSION,
 							uptimeMs: Date.now() - startedAt,
 							node: process.version,

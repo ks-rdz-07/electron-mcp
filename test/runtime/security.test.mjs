@@ -59,7 +59,7 @@ for (const rel of [".git-credentials", ".npmrc", ".netrc", "_netrc", ".pypirc", 
 }
 
 test("path guard still allows ordinary files in the home folder", () => {
-  assert.doesNotThrow(() => validateOutputPath(path.join(os.homedir(), "electron-mcp-out", "shot.png")));
+  assert.doesNotThrow(() => validateOutputPath(path.join(os.homedir(), "electronjs-desktop-mcp-tool-out", "shot.png")));
   assert.doesNotThrow(() => validateOutputPath(path.join(os.homedir(), ".npmrc-notes.txt")));
 });
 

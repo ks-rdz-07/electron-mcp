@@ -15,7 +15,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..", "..");
 const serverEntry = path.join(root, "dist", "index.js");
 const fixtureApp = path.join(root, "test", "fixtures", "minimal-electron-app");
-const smokeOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "electron-mcp-smoke-"));
+const smokeOutDir = fs.mkdtempSync(path.join(os.tmpdir(), "electronjs-desktop-mcp-tool-smoke-"));
 
 /**
  * Find a TCP port we can actually bind to. On Windows, Hyper-V/WSL/Docker
@@ -231,7 +231,7 @@ async function main() {
       capabilities: { logging: {} },
       clientInfo: { name: "mcp-smoke-test", version: "1.0.0" },
     });
-    assert(init?.serverInfo?.name === "electron-mcp", "bad serverInfo");
+    assert(init?.serverInfo?.name === "electronjs-desktop-mcp-tool", "bad serverInfo");
     assert(init?.capabilities?.tools, "tools capability missing");
     assert(init?.capabilities?.prompts, "prompts capability missing");
     assert(
@@ -413,7 +413,7 @@ async function main() {
     });
     const serverJson = JSON.parse(serverRes.contents?.[0]?.text ?? "{}");
     assert(serverJson.version, "electron://server missing version");
-    assert(serverJson.name === "electron-mcp", "electron://server bad name");
+    assert(serverJson.name === "electronjs-desktop-mcp-tool", "electron://server bad name");
     pass("resources/read electron://server");
 
     const startResult = await client.request("tools/call", {
@@ -1621,7 +1621,7 @@ async function main() {
     await soft("open_deep_link", async () => {
       const link = await client.request("tools/call", {
         name: "open_deep_link",
-        arguments: { processId, url: "electron-mcp://fixture" },
+        arguments: { processId, url: "electronjs-desktop-mcp-tool://fixture" },
       });
       assert(!link.isError, `open_deep_link: ${link.content?.[0]?.text}`);
       const data = parseToolText(link);
@@ -1636,11 +1636,11 @@ async function main() {
         `second-instance had no listener: ${JSON.stringify(delivered)}`,
       );
       assert(
-        data.recorded === "electron-mcp://fixture",
+        data.recorded === "electronjs-desktop-mcp-tool://fixture",
         `app did not record deep link: ${JSON.stringify(data)}`,
       );
       assert(
-        data.renderer === "electron-mcp://fixture",
+        data.renderer === "electronjs-desktop-mcp-tool://fixture",
         `renderer missed deep link: ${JSON.stringify(data)}`,
       );
       pass("open_deep_link");

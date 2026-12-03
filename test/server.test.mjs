@@ -29,7 +29,7 @@ describe("server over stdio", () => {
   });
 
   it("reports the package version and its instructions", () => {
-    assert.equal(client.getServerVersion().name, "electron-mcp");
+    assert.equal(client.getServerVersion().name, "electronjs-desktop-mcp-tool");
     assert.equal(client.getServerVersion().version, pkg.version);
     const instructions = client.getInstructions();
     assert.match(instructions, /start_app/);

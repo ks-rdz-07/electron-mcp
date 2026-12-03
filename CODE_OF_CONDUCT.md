@@ -34,7 +34,7 @@ This Code of Conduct applies within all project spaces, and also when an individ
 
 ## Enforcement
 
-Report abusive, harassing or otherwise unacceptable behavior privately to the maintainers through a [private advisory](https://github.com/ks-rdz-07/electron-mcp/security/advisories/new) titled "Code of Conduct", or by contacting the repository owner through their GitHub profile. All complaints will be reviewed and investigated promptly and fairly, and the privacy and security of the reporter will be respected.
+Report abusive, harassing or otherwise unacceptable behavior privately to the maintainers through a [private advisory](https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/security/advisories/new) titled "Code of Conduct", or by contacting the repository owner through their GitHub profile. All complaints will be reviewed and investigated promptly and fairly, and the privacy and security of the reporter will be respected.
 
 ## Enforcement guidelines
 

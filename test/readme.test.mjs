@@ -18,11 +18,11 @@ describe("README install instructions", () => {
   });
 
   it("any pinned version matches package.json", () => {
-    for (const [, v] of readme.matchAll(/electron-mcp@(\d+\.\d+\.\d+)/g)) assert.equal(v, pkg.version, "stale version pin");
+    for (const [, v] of readme.matchAll(/electronjs-desktop-mcp-tool@(\d+\.\d+\.\d+)/g)) assert.equal(v, pkg.version, "stale version pin");
   });
 
   it("Cursor install link decodes to the npx command", () => {
-    const b64 = readme.match(/cursor\.com\/en\/install-mcp\?name=electron-mcp&config=([A-Za-z0-9+/=]+)/)?.[1];
+    const b64 = readme.match(/cursor\.com\/en\/install-mcp\?name=electronjs-desktop-mcp-tool&config=([A-Za-z0-9+/=]+)/)?.[1];
     assert.ok(b64, "Cursor install link missing");
     assert.deepEqual(JSON.parse(Buffer.from(b64, "base64").toString("utf8")), { command: "npx", args: ["-y", spec] });
   });
@@ -31,7 +31,7 @@ describe("README install instructions", () => {
     const links = [...readme.matchAll(/vscode\.dev\/redirect\/mcp\/install\?([^)\s]+)/g)].map((m) => new URLSearchParams(m[1]));
     assert.ok(links.length > 0, "VS Code install link missing");
     for (const q of links) {
-      assert.equal(q.get("name"), "electron-mcp");
+      assert.equal(q.get("name"), "electronjs-desktop-mcp-tool");
       assert.deepEqual(JSON.parse(q.get("config")), { command: "npx", args: ["-y", spec] });
     }
   });

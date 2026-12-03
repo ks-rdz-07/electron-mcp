@@ -1,4 +1,4 @@
-# Contributing to electron-mcp
+# Contributing to electronjs-desktop-mcp-tool
 
 Thanks for helping. This guide covers how to report problems, propose changes and get a pull request merged.
 
@@ -6,7 +6,7 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting bugs and asking for features
 
-- Search [existing issues](https://github.com/ks-rdz-07/electron-mcp/issues) first.
+- Search [existing issues](https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/issues) first.
 - Use the **Bug report** or **Feature request** template.
 - For a bug, include the output of the `doctor` tool, your OS, Node.js version, Electron version and MCP client.
 - Security problems go through [SECURITY.md](SECURITY.md), never a public issue.
@@ -16,8 +16,8 @@ By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 Requirements: Node.js 20.11+ and git.
 
 ```sh
-git clone https://github.com/<your-fork>/electron-mcp.git
-cd electron-mcp
+git clone https://github.com/<your-fork>/electronjs-desktop-mcp-tool.git
+cd electronjs-desktop-mcp-tool
 npm ci
 npm run typecheck
 npm test
@@ -77,7 +77,7 @@ Use short imperative subjects, for example `fix: handle missing clipboard bindin
 3. Tag `vX.Y.Z` and push the tag. CI runs the full matrix, checks the tag matches `package.json`, and creates the GitHub release with that CHANGELOG section as its notes.
 4. After CI is green, publish to npm from a clean checkout of the tag: `npm publish` (the package is scoped and `publishConfig.access` is `public`).
 
-To roll back, run `npm deprecate @ks-rdz-07/electron-mcp@X.Y.Z "<reason>"` and point users at the previous version; tags are never moved or deleted.
+To roll back, run `npm deprecate @ks-rdz-07/electronjs-desktop-mcp-tool@X.Y.Z "<reason>"` and point users at the previous version; tags are never moved or deleted.
 
 ## License
 

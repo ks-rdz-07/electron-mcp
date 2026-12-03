@@ -4,12 +4,12 @@
  */
 export const log = {
 	info(message: string, ...args: unknown[]): void {
-		console.error(`[electron-mcp] ${message}`, ...args);
+		console.error(`[electronjs-desktop-mcp-tool] ${message}`, ...args);
 	},
 	warn(message: string, ...args: unknown[]): void {
-		console.error(`[electron-mcp:warn] ${message}`, ...args);
+		console.error(`[electronjs-desktop-mcp-tool:warn] ${message}`, ...args);
 	},
 	error(message: string, ...args: unknown[]): void {
-		console.error(`[electron-mcp:error] ${message}`, ...args);
+		console.error(`[electronjs-desktop-mcp-tool:error] ${message}`, ...args);
 	},
 };
