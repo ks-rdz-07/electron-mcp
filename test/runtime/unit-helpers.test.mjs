@@ -7,7 +7,8 @@ import {
   generatePlaywrightCode,
   runScriptEngine,
 } from "../../.tsbuild/runtime/script-runner.js";
-import { resolveBackendNodeFromRef } from "../../.tsbuild/runtime/desktop-tools.js";
+import { resolveBackendNodeFromRef, restoreMocksExpression } from "../../.tsbuild/runtime/desktop-tools.js";
+import vm from "node:vm";
 import { createZipArchive } from "../../.tsbuild/runtime/composite-tools.js";
 /**
  * Unit tests for pure helpers in process-manager (no Electron GUI required).
@@ -2170,4 +2171,41 @@ test("resolveSourceMapping handles file:// URLs cleanly without throwing", async
   const { resolveSourceMapping } = await import("../../.tsbuild/runtime/power-tools.js");
   const res = resolveSourceMapping("console.log(1)", 0, 0, "file:///C:/project/app.js");
   assert.equal(res, undefined);
+});
+
+// Runs the restore_electron_mocks main-process script against two fake modules.
+function runRestore(options) {
+  const originals = new Map([
+    ["dialog.showOpenDialog", () => "orig-open"],
+    ["dialog.showMessageBox", () => "orig-box"],
+    ["shell.openExternal", () => "orig-ext"],
+  ]);
+  const calls = new Map([...originals.keys()].map((k) => [k, [{ args: [] }]]));
+  const electron = {
+    dialog: { showOpenDialog: "mock", showMessageBox: "mock" },
+    shell: { openExternal: "mock" },
+    app: {},
+  };
+  const context = vm.createContext({ require: () => electron });
+  context.globalThis = context;
+  context.__ELECTRON_MCP_MOCKS__ = { originals, calls };
+  const out = JSON.parse(JSON.stringify(vm.runInContext(restoreMocksExpression(options), context)));
+  return { out, electron, left: [...originals.keys()] };
+}
+
+test("restore_electron_mocks with only a module restores just that module", () => {
+  const { out, electron, left } = runRestore({ module: "dialog" });
+  assert.deepEqual([...out.restored].sort(), ["dialog.showMessageBox", "dialog.showOpenDialog"]);
+  assert.equal(typeof electron.dialog.showOpenDialog, "function");
+  assert.equal(electron.shell.openExternal, "mock");
+  assert.deepEqual(left, ["shell.openExternal"]);
+});
+
+test("restore_electron_mocks with module and method restores one mock; with neither, all", () => {
+  const one = runRestore({ module: "dialog", method: "showMessageBox" });
+  assert.deepEqual(one.out.restored, ["dialog.showMessageBox"]);
+  assert.equal(one.electron.dialog.showOpenDialog, "mock");
+  const all = runRestore({});
+  assert.equal(all.out.restored.length, 3);
+  assert.deepEqual(all.left, []);
 });

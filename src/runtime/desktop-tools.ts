@@ -348,27 +348,21 @@ export async function getMockCalls(
 	};
 }
 
-export async function restoreElectronMocks(
-	proc: ElectronProcess,
-	options: {
-		module?: string;
-		method?: string;
-		targetId?: string;
-	} = {},
-): Promise<{ restored: string[] }> {
-	const expression = `(() => {
+/** Main-process script behind restore_electron_mocks (exported for tests). */
+export function restoreMocksExpression(options: { module?: string; method?: string }): string {
+	return `(() => {
 		const store = globalThis.__ELECTRON_MCP_MOCKS__;
 		if (!store || !store.originals) return { restored: [] };
 		const electron = (${LOAD_ELECTRON})();
 		const restored = [];
 
-		const filterKey = ${JSON.stringify(
-			options.module && options.method ? `${options.module}.${options.method}` : null,
-		)};
+		const wantModule = ${JSON.stringify(options.module || null)};
+		const wantMethod = ${JSON.stringify(options.method || null)};
 
-		for (const [key, orig] of store.originals.entries()) {
-			if (filterKey && key !== filterKey) continue;
+		for (const [key, orig] of Array.from(store.originals.entries())) {
 			const [modName, methodName] = key.split('.');
+			if (wantModule && modName !== wantModule) continue;
+			if (wantMethod && methodName !== wantMethod) continue;
 			if (electron[modName]) {
 				if (typeof orig === 'undefined') {
 					delete electron[modName][methodName];
@@ -377,22 +371,25 @@ export async function restoreElectronMocks(
 				}
 				restored.push(key);
 			}
-		}
-
-		if (filterKey) {
-			store.originals.delete(filterKey);
-			store.calls.delete(filterKey);
-		} else {
-			store.originals.clear();
-			store.calls.clear();
+			store.originals.delete(key);
+			store.calls.delete(key);
 		}
 
 		return { restored };
 	})()`;
+}
 
+export async function restoreElectronMocks(
+	proc: ElectronProcess,
+	options: {
+		module?: string;
+		method?: string;
+		targetId?: string;
+	} = {},
+): Promise<{ restored: string[] }> {
 	const res = await evalInMainProcess<{ restored: string[] }>(
 		proc,
-		expression,
+		restoreMocksExpression(options),
 		options.targetId,
 	);
 

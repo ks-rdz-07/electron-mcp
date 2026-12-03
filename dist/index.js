@@ -75810,20 +75810,20 @@ async function getMockCalls(proc, options) {
     calls: val.calls
   };
 }
-async function restoreElectronMocks(proc, options = {}) {
-  const expression = `(() => {
+function restoreMocksExpression(options) {
+  return `(() => {
 		const store = globalThis.__ELECTRON_MCP_MOCKS__;
 		if (!store || !store.originals) return { restored: [] };
 		const electron = (${LOAD_ELECTRON})();
 		const restored = [];
 
-		const filterKey = ${JSON.stringify(
-    options.module && options.method ? `${options.module}.${options.method}` : null
-  )};
+		const wantModule = ${JSON.stringify(options.module || null)};
+		const wantMethod = ${JSON.stringify(options.method || null)};
 
-		for (const [key, orig] of store.originals.entries()) {
-			if (filterKey && key !== filterKey) continue;
+		for (const [key, orig] of Array.from(store.originals.entries())) {
 			const [modName, methodName] = key.split('.');
+			if (wantModule && modName !== wantModule) continue;
+			if (wantMethod && methodName !== wantMethod) continue;
 			if (electron[modName]) {
 				if (typeof orig === 'undefined') {
 					delete electron[modName][methodName];
@@ -75832,21 +75832,17 @@ async function restoreElectronMocks(proc, options = {}) {
 				}
 				restored.push(key);
 			}
-		}
-
-		if (filterKey) {
-			store.originals.delete(filterKey);
-			store.calls.delete(filterKey);
-		} else {
-			store.originals.clear();
-			store.calls.clear();
+			store.originals.delete(key);
+			store.calls.delete(key);
 		}
 
 		return { restored };
 	})()`;
+}
+async function restoreElectronMocks(proc, options = {}) {
   const res = await evalInMainProcess(
     proc,
-    expression,
+    restoreMocksExpression(options),
     options.targetId
   );
   return res.value ?? { restored: [] };
