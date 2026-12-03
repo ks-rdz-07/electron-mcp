@@ -1545,6 +1545,20 @@ export async function removeBreakpoint(
 	return { ok: true, breakpointId };
 }
 
+/**
+ * Read a stack frame's file:// source through the same guard as tool file
+ * paths: frame URLs are tool arguments, so a steered agent could otherwise
+ * read credential files.
+ */
+export function readFrameFile(fileUrl: string): string | undefined {
+	try {
+		const filePath = validateOutputPath(filePathFromUrl(fileUrl));
+		return fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 export async function resolveStack(
 	electronProcess: ElectronProcess,
 	options: {
@@ -1600,15 +1614,10 @@ export async function resolveStack(
 				}
 			}
 			if (frame.url?.startsWith("file://")) {
-				try {
-					const filePath = filePathFromUrl(frame.url);
-					if (fs.existsSync(filePath)) {
-						const body = fs.readFileSync(filePath, "utf8");
-						sourceCache.set(key, body);
-						return body;
-					}
-				} catch {
-					/* ignore */
+				const body = readFrameFile(frame.url);
+				if (body !== undefined) {
+					sourceCache.set(key, body);
+					return body;
 				}
 			}
 			return undefined;

@@ -640,7 +640,7 @@ export function registerProfileTools(server: McpServer) {
 			const [traceRes, cpuRes, covRes, auditRes, metricsRes] = await Promise.all([
 				stopTracing(proc).catch((e) => ({ error: String(e) })),
 				stopCpuProfile(proc, undefined).catch((e) => ({ error: String(e) })),
-				stopCoverage(proc, targetId).catch((e) => ({ error: String(e) })),
+				stopCoverage(proc).catch((e) => ({ error: String(e) })),
 				runPerfAudit(proc, { targetId, includeAudits: true, includeNavTiming: true }).catch((e) => ({ error: String(e) })),
 				getPerformanceMetrics(proc, targetId).catch((e) => ({ error: String(e) })),
 			]);
