@@ -77,7 +77,7 @@ Use short imperative subjects, for example `fix: handle missing clipboard bindin
 3. Tag `vX.Y.Z` and push the tag. CI runs the full matrix, checks the tag matches `package.json`, and creates the GitHub release with that CHANGELOG section as its notes.
 4. After CI is green, publish to npm from a clean checkout of the tag: `npm publish` (the package is scoped and `publishConfig.access` is `public`).
 
-To roll back, run `npm deprecate @ks-rdz-07/electronjs-desktop-mcp-tool@X.Y.Z "<reason>"` and point users at the previous version; tags are never moved or deleted.
+To roll back, run `npm deprecate @radaztech/electronjs-desktop-mcp-tool@X.Y.Z "<reason>"` and point users at the previous version; tags are never moved or deleted.
 
 ## License
 

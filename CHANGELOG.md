@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-03
+
+### Changed
+
+- npm package is `@radaztech/electronjs-desktop-mcp-tool` (the `@ks-rdz-07` scope does not exist on npm). Install with `npx -y @radaztech/electronjs-desktop-mcp-tool`. This is the first version published to npm; 1.0.1 and 1.0.2 were GitHub releases only.
+
 ## [1.0.2] - 2026-12-03
 
 ### Changed
@@ -14,7 +20,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- Published to npm as `@ks-rdz-07/electron-mcp`. Install with `npx -y @ks-rdz-07/electron-mcp` or `npm install -g @ks-rdz-07/electron-mcp`; the README setup for every client uses it.
+- Package named `@ks-rdz-07/electron-mcp` for npm and README installs switched from `github:` to npm (not published to npm).
 
 ## [1.0.0] - 2026-12-03
 
@@ -37,7 +43,8 @@ First release.
 - `resolve_stack` / `triage` read source maps and original sources from disk only when the file at the frame's `file://` path is the script that actually ran, so a page cannot read local files by spoofing a path with `//# sourceURL=`.
 - Tools never write to, or read from, system folders and credential stores (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `.config/gh`, `.git-credentials`, `.npmrc`, `.netrc`, `.pypirc` and others), even with no allowlist set.
 
-[Unreleased]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.3
 [1.0.2]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.2
 [1.0.1]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.1
 [1.0.0]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.0

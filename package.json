@@ -1,6 +1,6 @@
 {
-  "name": "@ks-rdz-07/electronjs-desktop-mcp-tool",
-  "version": "1.0.2",
+  "name": "@radaztech/electronjs-desktop-mcp-tool",
+  "version": "1.0.3",
   "description": "One MCP server for Electron: drive and debug running apps over CDP, plus Electron security audits, IPC scaffolding, CSP/fuses config, build-error diagnosis and version migration",
   "type": "module",
   "main": "dist/index.js",
