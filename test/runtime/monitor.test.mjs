@@ -105,6 +105,10 @@ async function startFakeCdp(targets) {
     port,
     /** WebSockets currently open to the fixture. */
     liveSockets: () => live.size,
+    /** Stop reading every open socket, like a hung app: close frames go unanswered. */
+    freeze: () => {
+      for (const ws of live) ws._socket.pause();
+    },
     close: async () => {
       for (const ws of live) ws.terminate();
       wss.close();
@@ -224,6 +228,24 @@ test("attachToDebugPort closes a connection that lands after its deadline", asyn
     );
   } finally {
     if (attached) await stopElectronApp(attached.id).catch(() => {});
+    await cdp.close();
+  }
+});
+
+test("stopElectronApp returns promptly when the app stops answering", async () => {
+  const cdp = await startFakeCdp([
+    { id: "page-a", type: "page" },
+    { id: "page-b", type: "page" },
+  ]);
+  try {
+    const attached = await attachToDebugPort(cdp.port, "fixture");
+    cdp.freeze();
+    const startedAt = Date.now();
+    assert.equal(await stopElectronApp(attached.id), true);
+    const elapsed = Date.now() - startedAt;
+    // Unbounded, each socket waits for a close reply that never comes (ws gives up after 30 s, one socket at a time).
+    assert.ok(elapsed < 5000, `stop_app should not wait on a hung app, took ${elapsed}ms`);
+  } finally {
     await cdp.close();
   }
 });

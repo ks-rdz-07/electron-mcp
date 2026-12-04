@@ -948,26 +948,34 @@ export async function attachToDebugPort(
 	return electronProcess;
 }
 
+// A hung app never answers the WebSocket close frame, and ws waits 30 s for it.
+const CLIENT_CLOSE_TIMEOUT_MS = 1000;
+
 async function closeClient(client?: CDP.Client): Promise<void> {
 	if (!client) return;
+	let timer: NodeJS.Timeout | undefined;
 	try {
-		await client.close();
+		await Promise.race([
+			client.close(),
+			new Promise<void>((resolve) => {
+				timer = setTimeout(resolve, CLIENT_CLOSE_TIMEOUT_MS);
+			}),
+		]);
 	} catch (err) {
 		log.error("Error closing CDP client:", err);
+	} finally {
+		clearTimeout(timer);
 	}
 }
 
 async function closeAllClients(
 	electronProcess: ElectronProcess,
 ): Promise<void> {
-	await closeClient(electronProcess.cdpClient);
+	const clients = [electronProcess.cdpClient, ...electronProcess.monitorClients.values()];
 	electronProcess.cdpClient = undefined;
 	electronProcess.cdpTargetId = undefined;
-
-	for (const [, client] of electronProcess.monitorClients) {
-		await closeClient(client);
-	}
 	electronProcess.monitorClients.clear();
+	await Promise.all(clients.map(closeClient));
 }
 
 async function killProcessTree(pid: number): Promise<void> {
@@ -1001,9 +1009,9 @@ export async function stopElectronApp(id: string): Promise<boolean> {
 	}
 
 	runProcessCleanup(id);
-	await closeAllClients(electronProcess);
 
 	if (electronProcess.attached) {
+		await closeAllClients(electronProcess);
 		// Attached sessions are not owned — just detach bookkeeping.
 		electronProcess.status = "stopped";
 		processEvents.emitEvent({
@@ -1015,8 +1023,11 @@ export async function stopElectronApp(id: string): Promise<boolean> {
 		return true;
 	}
 
+	// Kill before closing sockets: an owned app that hangs must not delay its own stop.
 	if (electronProcess.status === "running" && electronProcess.pid) {
-		if (electronProcess.process && !electronProcess.process.killed) {
+		// On Windows kill the tree while the parent is alive; once it exits, taskkill /T
+		// can no longer find the renderer and GPU children and they are orphaned.
+		if (process.platform !== "win32" && electronProcess.process && !electronProcess.process.killed) {
 			try {
 				electronProcess.process.kill("SIGTERM");
 			} catch {
@@ -1028,6 +1039,7 @@ export async function stopElectronApp(id: string): Promise<boolean> {
 			await killProcessTree(electronProcess.pid);
 		}
 	}
+	await closeAllClients(electronProcess);
 
 	electronProcess.status = "stopped";
 	processEvents.emitEvent({ type: "process_stopped", processId: id });
