@@ -73031,6 +73031,11 @@ function readScriptEnv(name, env = process.env) {
   }
   return env[name];
 }
+function appEnv(env = process.env) {
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => !/^ELECTRON_MCP_/i.test(name))
+  );
+}
 function resolveSecretPlaceholders(text, onSecretResolved) {
   if (!text || typeof text !== "string") {
     return { resolved: text, masked: text };
@@ -73173,7 +73178,7 @@ async function startElectronApp(appPath, debugPort, extraArgs = [], options = {}
   const electronProc = spawn(electronPath, args, {
     stdio: ["ignore", "pipe", "pipe"],
     env: {
-      ...process.env,
+      ...appEnv(),
       ELECTRON_ENABLE_LOGGING: "1",
       // Prevent Windows console QuickEdit freezes when launched from a terminal.
       ELECTRON_NO_ATTACH_CONSOLE: "1"
@@ -75805,20 +75810,20 @@ async function getMockCalls(proc, options) {
     calls: val.calls
   };
 }
-async function restoreElectronMocks(proc, options = {}) {
-  const expression = `(() => {
+function restoreMocksExpression(options) {
+  return `(() => {
 		const store = globalThis.__ELECTRON_MCP_MOCKS__;
 		if (!store || !store.originals) return { restored: [] };
 		const electron = (${LOAD_ELECTRON})();
 		const restored = [];
 
-		const filterKey = ${JSON.stringify(
-    options.module && options.method ? `${options.module}.${options.method}` : null
-  )};
+		const wantModule = ${JSON.stringify(options.module || null)};
+		const wantMethod = ${JSON.stringify(options.method || null)};
 
-		for (const [key, orig] of store.originals.entries()) {
-			if (filterKey && key !== filterKey) continue;
+		for (const [key, orig] of Array.from(store.originals.entries())) {
 			const [modName, methodName] = key.split('.');
+			if (wantModule && modName !== wantModule) continue;
+			if (wantMethod && methodName !== wantMethod) continue;
 			if (electron[modName]) {
 				if (typeof orig === 'undefined') {
 					delete electron[modName][methodName];
@@ -75827,21 +75832,17 @@ async function restoreElectronMocks(proc, options = {}) {
 				}
 				restored.push(key);
 			}
-		}
-
-		if (filterKey) {
-			store.originals.delete(filterKey);
-			store.calls.delete(filterKey);
-		} else {
-			store.originals.clear();
-			store.calls.clear();
+			store.originals.delete(key);
+			store.calls.delete(key);
 		}
 
 		return { restored };
 	})()`;
+}
+async function restoreElectronMocks(proc, options = {}) {
   const res = await evalInMainProcess(
     proc,
-    expression,
+    restoreMocksExpression(options),
     options.targetId
   );
   return res.value ?? { restored: [] };
@@ -76767,7 +76768,10 @@ async function getIpcLog(electronProcess, options = {}) {
     }
   }
   const entries = options.tail != null ? electronProcess.ipcEntries.slice(-options.tail) : electronProcess.ipcEntries;
-  return { processId: electronProcess.id, entries };
+  return {
+    processId: electronProcess.id,
+    entries: redactSecretsDeep(entries, electronProcess.redactedSecrets)
+  };
 }
 function byteSimilarity(a, b) {
   const n = Math.min(a.length, b.length);
@@ -78961,6 +78965,38 @@ var VLQ_BASE64_VALUES = /* @__PURE__ */ new Map();
 for (let i = 0; i < VLQ_BASE64_CHARS.length; i++) {
   VLQ_BASE64_VALUES.set(VLQ_BASE64_CHARS[i], i);
 }
+function readFuses(exePath) {
+  if (typeof exePath !== "string" || !exePath) return { status: "unfused-or-dev" };
+  let resolved;
+  try {
+    resolved = validateOutputPath(exePath);
+  } catch (err) {
+    return {
+      status: "unchecked",
+      reason: `Path guard refused ${exePath}: ${err instanceof Error ? err.message : String(err)}`
+    };
+  }
+  if (!fs4.existsSync(resolved)) return { status: "unfused-or-dev" };
+  try {
+    const buf = fs4.readFileSync(resolved);
+    const sentinel = Buffer.from("dL7pKGdnNz796PbbjQW5vHjj");
+    const idx = buf.indexOf(sentinel);
+    if (idx !== -1) {
+      return {
+        sentinelFound: true,
+        status: "fused",
+        runAsNode: buf[idx + 24] === 50 ? false : buf[idx + 24] === 49 ? true : "unfused",
+        enableCookieEncryption: buf[idx + 25] === 49,
+        nodeOptions: buf[idx + 26] === 50 ? false : buf[idx + 26] === 49 ? true : "unfused",
+        nodeCliInspect: buf[idx + 27] === 50 ? false : buf[idx + 27] === 49 ? true : "unfused",
+        embeddedAsarIntegrityValidation: buf[idx + 28] === 49,
+        onlyLoadAppFromAsar: buf[idx + 29] === 49
+      };
+    }
+  } catch {
+  }
+  return { status: "unfused-or-dev" };
+}
 async function runElectronSecurityAudit(electronProcess) {
   await updateCDPTargets(electronProcess);
   const expression = `(() => {
@@ -79087,27 +79123,7 @@ async function runElectronSecurityAudit(electronProcess) {
     details: badNav.length > 0 ? `No will-navigate listener on webContents ID(s): ${badNav.map((w) => w.id).join(", ")}` : "will-navigate listener is installed to guard remote navigation",
     recommendation: "Attach a will-navigate event listener to prevent windows from navigating to untrusted external URLs."
   });
-  let fuses = { status: "unfused-or-dev" };
-  if (data.exePath && fs4.existsSync(data.exePath)) {
-    try {
-      const buf = fs4.readFileSync(data.exePath);
-      const sentinel = Buffer.from("dL7pKGdnNz796PbbjQW5vHjj");
-      const idx = buf.indexOf(sentinel);
-      if (idx !== -1) {
-        fuses = {
-          sentinelFound: true,
-          status: "fused",
-          runAsNode: buf[idx + 24] === 50 ? false : buf[idx + 24] === 49 ? true : "unfused",
-          enableCookieEncryption: buf[idx + 25] === 49,
-          nodeOptions: buf[idx + 26] === 50 ? false : buf[idx + 26] === 49 ? true : "unfused",
-          nodeCliInspect: buf[idx + 27] === 50 ? false : buf[idx + 27] === 49 ? true : "unfused",
-          embeddedAsarIntegrityValidation: buf[idx + 28] === 49,
-          onlyLoadAppFromAsar: buf[idx + 29] === 49
-        };
-      }
-    } catch {
-    }
-  }
+  const fuses = readFuses(data.exePath);
   if (data.isPackaged && fuses.status === "fused") {
     if (fuses.runAsNode !== false) {
       findings.push({
@@ -79295,13 +79311,16 @@ async function inferIpcSchemas(electronProcess, options = {}) {
     ...tsSignatures,
     "}"
   ].join("\n");
-  return {
-    processId: electronProcess.id,
-    channelCount: channelsMap.size,
-    totalEntries: entries.length,
-    channels: resultChannels,
-    typescriptDeclarations
-  };
+  return redactSecretsDeep(
+    {
+      processId: electronProcess.id,
+      channelCount: channelsMap.size,
+      totalEntries: entries.length,
+      channels: resultChannels,
+      typescriptDeclarations
+    },
+    electronProcess.redactedSecrets
+  );
 }
 async function checkMemoryLeaks(electronProcess, options = {}) {
   await updateCDPTargets(electronProcess);
@@ -79426,6 +79445,11 @@ function createZipArchive(files) {
   eocd.writeUInt16LE(0, 20);
   return Buffer.concat([...localHeaders, ...centralHeaders, eocd]);
 }
+function redactZipEntries(files, secrets) {
+  return files.map(
+    (f) => typeof f.content === "string" ? { ...f, content: redactSecretsString(f.content, secrets) } : f
+  );
+}
 async function createReproBundle(proc, options = {}) {
   await updateCDPTargets(proc);
   const target = pickPageTarget(proc, options.targetId);
@@ -79443,6 +79467,7 @@ async function createReproBundle(proc, options = {}) {
     const mhtmlRes = await withTimeout(captureMhtml(proc, void 0, target.id), 5e3, "captureMhtml").catch(() => null);
     if (mhtmlRes && mhtmlRes.path && fs5.existsSync(mhtmlRes.path)) {
       mhtmlText = fs5.readFileSync(mhtmlRes.path, "utf8");
+      fs5.rmSync(mhtmlRes.path, { force: true });
     }
   } catch {
     mhtmlText = "<!-- MHTML capture unavailable -->";
@@ -79452,6 +79477,7 @@ async function createReproBundle(proc, options = {}) {
     const harRes = await withTimeout(exportHar(proc), 5e3, "exportHar").catch(() => null);
     if (harRes && harRes.path && fs5.existsSync(harRes.path)) {
       harText = fs5.readFileSync(harRes.path, "utf8");
+      fs5.rmSync(harRes.path, { force: true });
     }
   } catch {
     harText = JSON.stringify({ log: { entries: [] } });
@@ -79461,7 +79487,7 @@ async function createReproBundle(proc, options = {}) {
   );
   let health = { status: "healthy", memory: {}, crashes: [], hangs: [] };
   try {
-    health = await withTimeout(getProcessHealth(proc, target.id), 5e3, "getProcessHealth").catch(() => null) || health;
+    health = await withTimeout(getProcessHealth(proc), 5e3, "getProcessHealth").catch(() => null) || health;
   } catch {
   }
   let mainState = null;
@@ -79549,7 +79575,8 @@ ${mainState?.main?.versions ? `- **Electron Version:** \`${mainState.main.versio
   if (harText) {
     zipFiles.push({ name: "network.har", content: harText });
   }
-  const zipBuffer = createZipArchive(zipFiles);
+  const maskedFiles = redactZipEntries(zipFiles, proc.redactedSecrets);
+  const zipBuffer = createZipArchive(maskedFiles);
   const defaultFilename = path5.join(os4.tmpdir(), `repro-bundle-${proc.id}-${Date.now()}.zip`);
   const outputPath = validateOutputPath(options.outputPath || defaultFilename);
   fs5.mkdirSync(path5.dirname(outputPath), { recursive: true });
@@ -79565,7 +79592,7 @@ ${mainState?.main?.versions ? `- **Electron Version:** \`${mainState.main.versio
     path: outputPath,
     bundleZipPath: outputPath,
     artifactUri: `electron://artifact/${artifact.id}`,
-    reportMarkdown,
+    reportMarkdown: redactSecretsString(reportMarkdown, proc.redactedSecrets),
     summary: {
       health: health.status,
       consoleErrors: errorMessages.length,
@@ -79857,7 +79884,7 @@ async function runOfflineResilienceCheck(proc, options = {}) {
   const postFaultErrors = proc.consoleMessages.filter((c) => c.level === "error").slice(preConsoleErrors).map((c) => c.text);
   let healthDuringFault = { status: "healthy" };
   try {
-    healthDuringFault = await getProcessHealth(proc, target.id);
+    healthDuringFault = await getProcessHealth(proc);
   } catch {
   }
   await emulateNetwork(proc, { clear: true, targetId: target.id }).catch(() => {
@@ -79870,7 +79897,7 @@ async function runOfflineResilienceCheck(proc, options = {}) {
   const postRecoveryInfo = await getPageInfo(proc, target.id);
   let postHealth = { status: "healthy" };
   try {
-    postHealth = await getProcessHealth(proc, target.id);
+    postHealth = await getProcessHealth(proc);
   } catch {
   }
   const survived = healthDuringFault.status !== "crashed" && postHealth.status !== "crashed";
@@ -80012,7 +80039,7 @@ async function runResponsiveThemeMatrix(proc, options = {}) {
 }
 async function fuzzIpcChannels(proc, options = {}) {
   await updateCDPTargets(proc);
-  const target = pickPageTarget(proc, options.targetId);
+  pickPageTarget(proc, options.targetId);
   let channels = options.channels || [];
   if (channels.length === 0) {
     try {
@@ -80037,14 +80064,18 @@ async function fuzzIpcChannels(proc, options = {}) {
   let totalProbes = 0;
   let crashes = 0;
   for (const channel of channels) {
-    for (const vec of vectors) {
+    for (const vec of vectors.slice(0, options.iterations ?? vectors.length)) {
       totalProbes++;
       try {
-        await invokeIpcHandler(proc, {
-          channel,
-          args: [vec.payload],
-          targetId: target.id
-        });
+        await withTimeout(
+          invokeIpcHandler(proc, {
+            channel,
+            args: [vec.payload],
+            targetId: options.targetId
+          }),
+          options.timeoutMs ?? 2e3,
+          "ipc_invoke probe"
+        );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes("crash") || msg.includes("disconnect") || msg.includes("destroyed")) {
@@ -80056,7 +80087,7 @@ async function fuzzIpcChannels(proc, options = {}) {
         }
       }
       try {
-        const health = await getProcessHealth(proc, target.id);
+        const health = await getProcessHealth(proc);
         if (health.status === "crashed") {
           crashes++;
           unhandledExceptions.push({
@@ -83629,6 +83660,12 @@ Accessibility-first loop:
 }
 
 // src/runtime/tools/resources.ts
+function logsResourceText(proc) {
+  return redactSecretsString(proc.logs.join(""), proc.redactedSecrets);
+}
+function consoleResourceText(proc) {
+  return JSON.stringify(redactSecretsDeep(proc.consoleMessages, proc.redactedSecrets), null, 2);
+}
 function registerResources(server2) {
   server2.resource(
     "server",
@@ -83759,7 +83796,11 @@ function registerResources(server2) {
           {
             uri: uri.href,
             mimeType: "application/json",
-            text: JSON.stringify(debugInfo, null, 2)
+            text: JSON.stringify(
+              redactSecretsDeep(debugInfo, getProcess(processId)?.redactedSecrets),
+              null,
+              2
+            )
           }
         ]
       };
@@ -83792,7 +83833,7 @@ function registerResources(server2) {
           {
             uri: uri.href,
             mimeType: "text/plain",
-            text: proc.logs.join("")
+            text: logsResourceText(proc)
           }
         ]
       };
@@ -83824,7 +83865,7 @@ function registerResources(server2) {
           {
             uri: uri.href,
             mimeType: "application/json",
-            text: JSON.stringify(proc.consoleMessages, null, 2)
+            text: consoleResourceText(proc)
           }
         ]
       };

@@ -5,12 +5,12 @@
 use crate::bail;
 use crate::runtime::process::{self as pm, CDP_COMMAND_TIMEOUT_MS, Proc, update_targets};
 use crate::runtime::targets::{self, Target, field, pick_page};
-use crate::runtime::util::{Error, Result, sleep_ms, with_timeout};
+use crate::runtime::util::{Error, Obj, Result, sleep_ms, with_timeout};
 use regex::Regex;
 use serde_json::{Value, json};
 use std::sync::{Arc, LazyLock};
 
-static RE_LIKELY_MAIN: LazyLock<Regex> =
+pub(crate) static RE_LIKELY_MAIN: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)main|electron").unwrap());
 
 /// Resolve Electron APIs inside `Runtime.evaluate` on the `--inspect` target.
@@ -91,6 +91,16 @@ pub async fn evaluate_main(
     expression: &str,
     target_id: Option<&str>,
 ) -> Result<(String, String, Value)> {
+    evaluate_main_with(p, expression, target_id, true).await
+}
+
+/// `evaluateMain` with an explicit `returnByValue`.
+pub async fn evaluate_main_with(
+    p: &Arc<Proc>,
+    expression: &str,
+    target_id: Option<&str>,
+    return_by_value: bool,
+) -> Result<(String, String, Value)> {
     let mut picked: Result<Target> = Err(Error::from("unreachable"));
     for attempt in 0..5 {
         let r = match update_targets(p, attempt > 0, 500).await {
@@ -110,7 +120,7 @@ pub async fn evaluate_main(
         p,
         &tid,
         "Runtime.evaluate",
-        json!({ "expression": expression, "returnByValue": true, "awaitPromise": true }),
+        json!({ "expression": expression, "returnByValue": return_by_value, "awaitPromise": true }),
     )
     .await?;
     Ok((tid, targets::ty(&t).to_string(), result))
@@ -140,7 +150,16 @@ pub async fn eval_in_main(
     expression: &str,
     target_id: Option<&str>,
 ) -> Result<Value> {
-    let (_, _, r) = evaluate_main(p, expression, target_id).await?;
+    Ok(eval_in_main_t(p, expression, target_id).await?.0)
+}
+
+/// `evalInMainProcess`: the value and the id of the target it ran on.
+pub async fn eval_in_main_t(
+    p: &Arc<Proc>,
+    expression: &str,
+    target_id: Option<&str>,
+) -> Result<(Value, String)> {
+    let (tid, _, r) = evaluate_main(p, expression, target_id).await?;
     if let Some(d) = r.get("exceptionDetails") {
         let msg = d["exception"]["description"]
             .as_str()
@@ -149,24 +168,87 @@ pub async fn eval_in_main(
             .unwrap_or("Evaluation error in main process");
         bail!("{msg}");
     }
-    Ok(r["result"].get("value").cloned().unwrap_or(json!({})))
+    Ok((r["result"].get("value").cloned().unwrap_or(json!({})), tid))
+}
+
+/// Fill the `${NAME}` placeholders of a main-process script in one pass, so a
+/// value that itself contains `${OTHER}` is not expanded again.
+pub fn render(template: &str, vars: &[(&str, &str)]) -> String {
+    static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$\{([A-Z][A-Z_]*)\}").unwrap());
+    RE.replace_all(template, |c: &regex::Captures| {
+        let name = &c[1];
+        if name == "LOAD_ELECTRON" {
+            return LOAD_ELECTRON.to_string();
+        }
+        match vars.iter().find(|(k, _)| *k == name) {
+            Some((_, v)) => (*v).to_string(),
+            None => c[0].to_string(),
+        }
+    })
+    .into_owned()
 }
 
 /// `getProcessHealth`: installs the crash/hang watchdog once, then reports.
-/// Only `status` is returned: that is all the composite checks read.
-// shortcut: status only, return the full report when get_process_health is ported
-pub async fn health_status(p: &Arc<Proc>, target_id: Option<&str>) -> Result<&'static str> {
-    let expression = include_str!("js/health.js").replace("${LOAD_ELECTRON}", LOAD_ELECTRON);
+/// Runs in the main process (the `--inspect` target unless `target_id` names one).
+pub async fn process_health(p: &Arc<Proc>, target_id: Option<&str>) -> Result<Value> {
+    let expression = render(include_str!("js/health.js"), &[]);
     let v = eval_in_main(p, &expression, target_id).await?;
-    let any =
-        |k: &str, f: &dyn Fn(&Value) -> bool| v[k].as_array().is_some_and(|a| a.iter().any(f));
-    Ok(if v["crashes"].as_array().is_some_and(|a| !a.is_empty()) {
+    let list = |k: &str| v[k].as_array().cloned().unwrap_or_default();
+    let status = if v["crashes"].as_array().is_some_and(|a| !a.is_empty()) {
         "crashed"
-    } else if any("hangs", &|h| h["state"] == "unresponsive")
-        || any("windows", &|w| w["responsive"] == false)
+    } else if list("hangs").iter().any(|h| h["state"] == "unresponsive")
+        || list("windows").iter().any(|w| w["responsive"] == false)
     {
         "unresponsive"
     } else {
         "healthy"
+    };
+    let tail: Vec<String> = {
+        let st = p.st.lock().unwrap();
+        let hits: Vec<&String> = st
+            .logs
+            .iter()
+            .filter(|l| l.contains("[stderr]") || l.contains("Error") || l.contains("crashed"))
+            .collect();
+        hits[hits.len().saturating_sub(10)..]
+            .iter()
+            .map(|s| (*s).clone())
+            .collect()
+    };
+    let field = |k: &str| v.get(k).cloned();
+    Ok(Obj::new()
+        .set("status", status)
+        .opt("pid", field("pid"))
+        .opt("uptimeSeconds", field("uptime"))
+        .opt("memory", field("memory"))
+        .opt("windows", field("windows"))
+        .opt("crashes", field("crashes"))
+        .opt("hangs", field("hangs"))
+        .set("recentStderrTail", tail)
+        .build())
+}
+
+/// Only the `status` of `process_health`, which is all the composites read.
+pub async fn health_status(p: &Arc<Proc>, target_id: Option<&str>) -> Result<&'static str> {
+    let report = process_health(p, target_id).await?;
+    Ok(match report["status"].as_str() {
+        Some("crashed") => "crashed",
+        Some("unresponsive") => "unresponsive",
+        _ => "healthy",
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn render_fills_placeholders_once() {
+        let out = render(
+            "a=${A} b=${B} js=${lower} c=${C}",
+            &[("A", "${B}"), ("B", "2")],
+        );
+        assert_eq!(out, "a=${B} b=2 js=${lower} c=${C}");
+        assert!(render("${LOAD_ELECTRON}", &[]).contains("_linkedBinding"));
+    }
 }

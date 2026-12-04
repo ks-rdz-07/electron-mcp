@@ -542,6 +542,17 @@ pub async fn start_app(
     );
 
     let mut cmd = tokio::process::Command::new(&electron);
+    // Keep the server's ELECTRON_MCP_* variables (secrets, settings) out of the
+    // app: evaluate_main and friends run code in its main process.
+    for (name, _) in std::env::vars_os() {
+        if name
+            .to_string_lossy()
+            .to_ascii_uppercase()
+            .starts_with("ELECTRON_MCP_")
+        {
+            cmd.env_remove(&name);
+        }
+    }
     cmd.args(&args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

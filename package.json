@@ -19,7 +19,7 @@
     "typecheck": "tsc --noEmit",
     "build:tests": "tsc",
     "test": "npm run build && npm run build:tests && npm run test:unit && npm run test:smoke",
-    "test:unit": "node --test --test-timeout=300000 test/runtime/unit-helpers.test.mjs test/runtime/probe.test.mjs test/runtime/monitor.test.mjs test/runtime/security.test.mjs .tsbuild/knowledge/instructions.test.js .tsbuild/knowledge/static-analysis.test.js .tsbuild/knowledge/tools/tools.test.js test/server.test.mjs test/readme.test.mjs",
+    "test:unit": "node --test --test-timeout=300000 test/runtime/unit-helpers.test.mjs test/runtime/probe.test.mjs test/runtime/monitor.test.mjs test/runtime/main-target.test.mjs test/runtime/security.test.mjs .tsbuild/knowledge/instructions.test.js .tsbuild/knowledge/static-analysis.test.js .tsbuild/knowledge/tools/tools.test.js test/server.test.mjs test/readme.test.mjs",
     "test:smoke": "node test/smoke.mjs",
     "test:e2e": "node test/runtime/mcp-smoke.mjs",
     "pack:check": "npm pack --dry-run"

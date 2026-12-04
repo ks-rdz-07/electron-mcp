@@ -3,12 +3,16 @@
 // MCP logging notifications are deprecated in rmcp; the Node server sends them, so keep them.
 #![allow(deprecated)]
 
+use crate::runtime::prompts::{self, PromptError};
+use crate::runtime::resources::{self, Content, ReadError};
 use crate::{knowledge, runtime};
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    ListResourcesResult, ListToolsResult, LoggingLevel, LoggingMessageNotificationParam,
-    PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
-    Resource, ResourceContents, ServerCapabilities, ServerConfig, Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, GetPromptRequestParams,
+    GetPromptResponse, GetPromptResult, Implementation, ListPromptsResult,
+    ListResourceTemplatesResult, ListResourcesResult, ListToolsResult, LoggingLevel,
+    LoggingMessageNotificationParam, PaginatedRequestParams, Prompt, PromptMessage,
+    ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
+    ResourceContents, ResourceTemplate, Role, ServerCapabilities, ServerConfig, Tool,
 };
 use rmcp::service::{NotificationContext, RequestContext};
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler};
@@ -16,7 +20,6 @@ use serde_json::Value;
 
 pub const NAME: &str = "electronjs-desktop-mcp-tool";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const SERVER_URI: &str = "electron://server";
 
 #[derive(Clone, Default)]
 pub struct Server;
@@ -68,12 +71,16 @@ impl ServerHandler for Server {
         ServerConfig::new(
             ServerCapabilities::builder()
                 .enable_logging()
-                .enable_resources()
                 .enable_tools()
+                .enable_tool_list_changed()
+                .enable_prompts()
+                .enable_prompts_list_changed()
+                .enable_resources()
+                .enable_resources_list_changed()
                 .build(),
         )
         .with_server_info(Implementation::new(NAME, VERSION))
-        .with_instructions(knowledge::SERVER_INSTRUCTIONS)
+        .with_instructions(runtime::INSTRUCTIONS.as_str())
     }
 
     async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
@@ -121,17 +128,66 @@ impl ServerHandler for Server {
         Ok(result.into())
     }
 
+    async fn list_prompts(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListPromptsResult, McpError> {
+        let list = prompts::PROMPTS
+            .iter()
+            .map(|p| serde_json::from_value::<Prompt>(p.clone()))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+        Ok(ListPromptsResult::with_all_items(list))
+    }
+
+    async fn get_prompt(
+        &self,
+        request: GetPromptRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<GetPromptResponse, McpError> {
+        match prompts::get(&request.name, request.arguments.as_ref()) {
+            Ok(text) => {
+                Ok(GetPromptResult::new(vec![PromptMessage::new_text(Role::User, text)]).into())
+            }
+            Err(PromptError::NotFound) => Err(McpError::invalid_params(
+                format!("MCP error -32602: Prompt {} not found", request.name),
+                None,
+            )),
+            Err(PromptError::Invalid(detail)) => Err(McpError::invalid_params(
+                format!(
+                    "MCP error -32602: Invalid arguments for prompt {}: {detail}",
+                    request.name
+                ),
+                None,
+            )),
+        }
+    }
+
     async fn list_resources(
         &self,
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, McpError> {
-        let server = Resource::new(SERVER_URI, "server")
-            .with_description(
-                "Server identity: package version, uptime, Node/platform, capability counts",
-            )
-            .with_mime_type("application/json");
-        Ok(ListResourcesResult::with_all_items(vec![server]))
+        let list = resources::list()
+            .into_iter()
+            .map(serde_json::from_value::<Resource>)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+        Ok(ListResourcesResult::with_all_items(list))
+    }
+
+    async fn list_resource_templates(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourceTemplatesResult, McpError> {
+        let list = resources::templates()
+            .into_iter()
+            .map(serde_json::from_value::<ResourceTemplate>)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| McpError::internal_error(e.to_string(), None))?;
+        Ok(ListResourceTemplatesResult::with_all_items(list))
     }
 
     async fn read_resource(
@@ -139,14 +195,20 @@ impl ServerHandler for Server {
         request: ReadResourceRequestParams,
         _context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, McpError> {
-        if request.uri != SERVER_URI {
-            return Err(McpError::resource_not_found(
-                format!("Resource {} not found", request.uri),
+        match resources::read(&request.uri).await {
+            Ok(Content::Text { mime, text }) => Ok(ReadResourceResult::new(vec![
+                ResourceContents::text(text, request.uri).with_mime_type(mime),
+            ])
+            .into()),
+            Ok(Content::Blob { mime, data }) => Ok(ReadResourceResult::new(vec![
+                ResourceContents::blob(data, request.uri).with_mime_type(mime),
+            ])
+            .into()),
+            Err(ReadError::Failed(msg)) => Err(McpError::internal_error(msg, None)),
+            Err(ReadError::NotFound) => Err(McpError::invalid_params(
+                format!("MCP error -32602: Resource {} not found", request.uri),
                 None,
-            ));
+            )),
         }
-        let text = runtime::util::pretty(&runtime::tools::server_resource());
-        let contents = ResourceContents::text(text, SERVER_URI).with_mime_type("application/json");
-        Ok(ReadResourceResult::new(vec![contents]).into())
     }
 }

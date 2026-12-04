@@ -5,8 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { resolveSecretPlaceholders, validateOutputPath } from "../../.tsbuild/runtime/process-manager.js";
-import { readFrameFile, resolveSourceMapping } from "../../.tsbuild/runtime/power-tools.js";
+import { appEnv, createProcessRecord, resolveSecretPlaceholders, validateOutputPath } from "../../.tsbuild/runtime/process-manager.js";
+import { getIpcLog, inferIpcSchemas, readFrameFile, readFuses, resolveSourceMapping } from "../../.tsbuild/runtime/power-tools.js";
+import { redactZipEntries } from "../../.tsbuild/runtime/composite-tools.js";
+import { consoleResourceText, logsResourceText } from "../../.tsbuild/runtime/tools/resources.js";
 import {
   evaluateCondition,
   evaluateExpectation,
@@ -164,4 +166,83 @@ test("resolve_stack frame files go through the path guard", () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// evaluate_main, ipc_invoke and mock_electron_api run code in the app's main process.
+test("apps the server starts do not inherit ELECTRON_MCP_* variables", () => {
+  const env = appEnv({
+    ELECTRON_MCP_SECRET_APP: "s3cret",
+    electron_mcp_lower: "s3cret",
+    ELECTRON_MCP_NO_SANDBOX: "1",
+    PATH: "/bin",
+    ELECTRON_PATH: "/opt/electron",
+  });
+  assert.deepEqual(env, { PATH: "/bin", ELECTRON_PATH: "/opt/electron" });
+});
+
+// electron_security_audit reads the exe path the app under audit reports.
+test("electron_security_audit reads the fuse flags only from paths the guard allows", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "emcp-sec-"));
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), "emcp-sec-"));
+  try {
+    const exe = path.join(dir, "app.exe");
+    fs.writeFileSync(exe, Buffer.concat([Buffer.from("MZ--dL7pKGdnNz796PbbjQW5vHjj"), Buffer.from("r1r1r1")]));
+    assert.equal(readFuses(exe).status, "fused");
+    assert.equal(readFuses(path.join(dir, "missing.exe")).status, "unfused-or-dev");
+    assert.equal(readFuses(undefined).status, "unfused-or-dev");
+    process.env.ELECTRON_MCP_OUTPUT_ROOTS = other;
+    const refused = readFuses(exe);
+    assert.equal(refused.status, "unchecked");
+    assert.match(refused.reason, /Path guard refused/);
+    assert.equal(readFuses(path.join(os.homedir(), ".npmrc")).status, "unchecked");
+  } finally {
+    delete process.env.ELECTRON_MCP_OUTPUT_ROOTS;
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(other, { recursive: true, force: true });
+  }
+});
+
+// A secret typed with {{secret:X}} can come back through the app's own output.
+function proc() {
+  const p = createProcessRecord({
+    id: "p-mask",
+    name: "t",
+    status: "running",
+    attached: false,
+    startTime: new Date(0),
+    appPath: "/tmp/app",
+  });
+  p.redactedSecrets.add("pw-mask-91");
+  p.logs.push("login with pw-mask-91\n");
+  p.consoleMessages.push({ timestamp: "t", targetId: "x", level: "error", text: "bad pw-mask-91", source: "console" });
+  p.ipcEntries.push({ timestamp: "t", direction: "renderer->main", channel: "login", argsPreview: '["pw-mask-91"]' });
+  return p;
+}
+
+test("electron://logs and electron://console resources mask resolved secrets", () => {
+  const p = proc();
+  assert.equal(logsResourceText(p), "login with [REDACTED]\n");
+  assert.ok(!consoleResourceText(p).includes("pw-mask-91"));
+  assert.ok(consoleResourceText(p).includes("bad [REDACTED]"));
+});
+
+test("get_ipc_log and ipc_schema_inference mask resolved secrets", async () => {
+  const p = proc();
+  const log = await getIpcLog(p, { refreshFromMain: false });
+  assert.ok(!JSON.stringify(log).includes("pw-mask-91"), JSON.stringify(log));
+  const inferred = await inferIpcSchemas(p, { refreshFromMain: false });
+  assert.ok(!JSON.stringify(inferred).includes("pw-mask-91"), JSON.stringify(inferred));
+  assert.equal(inferred.channels.login.sampleArgs[0], "[REDACTED]");
+});
+
+test("repro_bundle masks resolved secrets in its text files", () => {
+  const files = redactZipEntries(
+    [
+      { name: "a.log", content: "x pw-mask-91 y" },
+      { name: "s.png", content: Buffer.from("pw-mask-91") },
+    ],
+    new Set(["pw-mask-91"]),
+  );
+  assert.equal(files[0].content, "x [REDACTED] y");
+  assert.equal(files[1].content.toString(), "pw-mask-91");
 });

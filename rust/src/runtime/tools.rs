@@ -287,19 +287,22 @@ pub async fn call(name: &str, args: &Map<String, Value>) -> Option<Output> {
             .await,
         ),
         _ => {
-            use crate::runtime::{network, page_tools, profile};
+            use crate::runtime::{main_tools, network, page_tools, profile};
             if let Some(out) = Box::pin(page_tools::call(name, &a, pid)).await {
                 return Some(out);
             }
             if let Some(out) = Box::pin(network::call(name, &a, pid)).await {
                 return Some(out);
             }
-            return Box::pin(profile::call(name, &a, pid)).await;
+            if let Some(out) = Box::pin(profile::call(name, &a, pid)).await {
+                return Some(out);
+            }
+            return Box::pin(main_tools::call(name, &a, pid)).await;
         }
     })
 }
 
-fn platform() -> &'static str {
+pub(crate) fn platform() -> &'static str {
     match std::env::consts::OS {
         "windows" => "win32",
         "macos" => "darwin",
@@ -307,7 +310,7 @@ fn platform() -> &'static str {
     }
 }
 
-fn arch() -> &'static str {
+pub(crate) fn arch() -> &'static str {
     match std::env::consts::ARCH {
         "x86_64" => "x64",
         "aarch64" => "arm64",

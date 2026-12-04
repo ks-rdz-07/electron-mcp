@@ -1699,6 +1699,35 @@
     }
   },
   {
+    "name": "repro_bundle",
+    "description": "Package a complete, self-contained repro investigation bundle (screenshot, MHTML DOM archive, HAR network replay, source-mapped stack traces, logs, and system/health info) into a zip artifact.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Target process ID. Omit if only one app is running."
+        },
+        "outputPath": {
+          "type": "string",
+          "description": "Optional destination zip file path"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional bug reproduction steps or user notes to include in report"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
     "name": "responsive_theme_matrix",
     "description": "Run a multi-theme (dark/light) and multi-viewport responsive sweep, verifying UI layout, detecting text clipping/horizontal overflow, and capturing screenshot artifacts.",
     "inputSchema": {
@@ -2906,6 +2935,622 @@
     },
     "annotations": {
       "destructiveHint": false
+    }
+  },
+  {
+    "name": "evaluate_main",
+    "description": "Evaluate JavaScript in the Electron main/node CDP target (use start_app with inspectMain:true for best results)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "expression": {
+          "type": "string"
+        },
+        "targetId": {
+          "type": "string",
+          "description": "Optional explicit main/node target id from list_targets"
+        },
+        "returnByValue": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "main_state",
+    "description": "Electron main-process nervous system: windows, app paths, versions, metrics (requires inspectMain / node target)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "ipc_tap",
+    "description": "Install main-process IPC tap (ipcMain.handle wrap + webContents send/ipc-message). Requires inspectMain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "get_ipc_log",
+    "description": "Drain / read captured IPC entries after ipc_tap. Requires inspectMain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "tail": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "refreshFromMain": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "find_installed_apps",
+    "description": "Scan common install locations for packaged Electron apps (.app / exe / .desktop)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "webcontents_topology",
+    "description": "Map BrowserWindows / webContents (main) to CDP targets. Requires inspectMain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "open_deep_link",
+    "description": "Emit Electron open-url and second-instance (requires inspectMain). Returns the URL the app recorded and mirrors it to window.__DEEP_LINK__.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "url": {
+          "type": "string",
+          "description": "Deep link or URL to deliver"
+        },
+        "channel": {
+          "type": "string",
+          "description": "Also webContents.send(channel, url) when set"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "focus_window",
+    "description": "Bring an Electron BrowserWindow forward (show, focus, moveTop). Requires inspectMain. Omit windowId to use the first window. Pass show:false to focus without showing a hidden window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "windowId": {
+          "type": "integer",
+          "description": "BrowserWindow.id from webcontents_topology"
+        },
+        "show": {
+          "type": "boolean",
+          "description": "Call show() before focus. Default true."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "get_clipboard",
+    "description": "Read the OS clipboard. Returns text and, when present, imageDataUrl (PNG). Requires inspectMain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "set_clipboard",
+    "description": "Write the OS clipboard. Pass text, imageDataUrl (a data:image/... URL), or both. Requires inspectMain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "text": {
+          "type": "string"
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "description": "data:image/png;base64,... or another image data URL"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "set_permission",
+    "description": "Allow or deny an Electron permission and grant it to the page via Browser.grantPermissions. Returns checked, the page's Notification.permission or equivalent. Requires inspectMain. Unlisted permissions are denied after the handler is installed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "permission": {
+          "type": "string",
+          "description": "Electron permission name, e.g. \"notifications\", \"media\", \"geolocation\""
+        },
+        "grant": {
+          "type": "boolean",
+          "description": "true allows the prompt, false denies it"
+        },
+        "probe": {
+          "type": "boolean",
+          "description": "If true, query the page permission state and return it as checked"
+        }
+      },
+      "required": [
+        "permission",
+        "grant"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "set_window_bounds",
+    "description": "Move or resize a BrowserWindow. Omit a field to leave it unchanged. Requires inspectMain. Does not show a hidden window.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "windowId": {
+          "type": "integer",
+          "description": "BrowserWindow.id from webcontents_topology"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "integer",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "electron_security_audit",
+    "description": "Run security audit against Electron security recommendations (inspects webPreferences, sandbox, nodeIntegration, contextIsolation, setWindowOpenHandler, will-navigate guards, and binary fuses). Requires inspectMain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "ipc_invoke",
+    "description": "Directly invoke a main-process IPC handle channel or emit an IPC event with arguments. Requires inspectMain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "channel": {
+          "type": "string",
+          "description": "IPC channel name (e.g. 'get-user-settings')"
+        },
+        "args": {
+          "type": "array",
+          "items": {},
+          "description": "Arguments to pass to the IPC handle listener"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "ipc_schema_inference",
+    "description": "Infer IPC channel contracts, argument shapes, and generate TypeScript interfaces from captured IPC tap traffic. Requires inspectMain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "refreshFromMain": {
+          "type": "boolean",
+          "description": "Whether to drain new IPC entries from main before analyzing (default: true)"
+        },
+        "channel": {
+          "type": "string",
+          "description": "Optional specific channel to analyze"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "mock_electron_api",
+    "description": "Mock an Electron main-process API (e.g. dialog.showOpenDialog, shell.openExternal, app.getPath) with a custom return value or implementation. Requires inspectMain.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "module": {
+          "type": "string",
+          "description": "Electron module name (e.g. 'dialog', 'shell', 'app', 'clipboard', 'autoUpdater')"
+        },
+        "method": {
+          "type": "string",
+          "description": "Method name to mock (e.g. 'showOpenDialog', 'openExternal', 'showMessageBox')"
+        },
+        "returns": {
+          "description": "Value or Promise result to return when invoked"
+        },
+        "implementation": {
+          "type": "string",
+          "description": "Optional JS function body to execute as mock"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "module",
+        "method"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_mock_calls",
+    "description": "Get recorded invocations and arguments for a mocked Electron API method",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "module": {
+          "type": "string",
+          "description": "Electron module name"
+        },
+        "method": {
+          "type": "string",
+          "description": "Method name"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "module",
+        "method"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "restore_electron_mocks",
+    "description": "Restore original implementations of mocked Electron APIs",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "module": {
+          "type": "string",
+          "description": "Module to restore (omit to restore all)"
+        },
+        "method": {
+          "type": "string",
+          "description": "Method to restore (omit to restore all in module)"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "get_application_menu",
+    "description": "Inspect the native Electron application menu hierarchy, items, roles, accelerators, and enabled states",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "click_menu_item",
+    "description": "Trigger a click on a native application menu item by path (e.g. 'File > Open File...'), id, or role",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "path": {
+          "type": "string",
+          "description": "Full menu item path e.g. 'File > Save' or 'View > Toggle Developer Tools'"
+        },
+        "id": {
+          "type": "string",
+          "description": "MenuItem ID if assigned"
+        },
+        "role": {
+          "type": "string",
+          "description": "Standard role e.g. 'undo', 'cut', 'copy'"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "trigger_shortcut",
+    "description": "Trigger an Electron global shortcut accelerator (e.g. 'CommandOrControl+Shift+P')",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "accelerator": {
+          "type": "string",
+          "description": "Keyboard shortcut accelerator (e.g. 'Ctrl+Shift+P', 'F12')"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accelerator"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false
+    }
+  },
+  {
+    "name": "get_process_health",
+    "description": "Watchdog health check diagnosing renderer crashes (OOM, killed), window hangs, responsiveness, and process memory",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "ipc_fuzz_and_verify",
+    "description": "Fuzz test renderer-to-main IPC channels with boundary and malformed payloads (null, prototype pollution, path traversal, oversized buffers) and verify process crash resistance.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "processId": {
+          "type": "string",
+          "description": "Process ID. If omitted, uses the single running app."
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Explicit IPC channels to test. If omitted, automatically discovers active channels."
+        },
+        "iterations": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 20,
+          "description": "Number of payload variations per channel (default 6)"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 10000,
+          "description": "Timeout per probe in ms (default 2000)"
+        },
+        "targetId": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": true
     }
   },
   {
