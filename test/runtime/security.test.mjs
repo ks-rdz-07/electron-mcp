@@ -7,7 +7,12 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { resolveSecretPlaceholders, validateOutputPath } from "../../.tsbuild/runtime/process-manager.js";
 import { resolveSourceMapping } from "../../.tsbuild/runtime/power-tools.js";
-import { interpolateVariables } from "../../.tsbuild/runtime/script-runner.js";
+import {
+  evaluateCondition,
+  evaluateExpectation,
+  interpolateVariables,
+  runScriptEngine,
+} from "../../.tsbuild/runtime/script-runner.js";
 
 const ctx = { vars: {}, steps: [], env: process.env };
 
@@ -103,5 +108,47 @@ test("resolveSourceMapping still reads sources next to a genuine local script", 
     assert.ok(res?.snippet?.includes("TOP-SECRET-LINE"), "genuine local source map should resolve");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("run_script if/expect.js predicates cannot reach the server process", () => {
+  process.env.SEC_TEST_VM_KEY = "AKIA-vm-should-not-leak";
+  try {
+    const leaks = [
+      "(() => { throw new Error(process.env.SEC_TEST_VM_KEY) })()",
+      "(() => { throw new Error(result.constructor.constructor('return process')().env.SEC_TEST_VM_KEY) })()",
+      "(() => { throw new Error(this.constructor.constructor('return process')().env.SEC_TEST_VM_KEY) })()",
+    ];
+    for (const js of leaks) {
+      const r = evaluateExpectation({ js }, { a: 1 }, false);
+      assert.equal(r.pass, false);
+      assert.ok(!r.error.includes("AKIA-vm"), `leaked: ${r.error}`);
+    }
+    assert.equal(evaluateCondition("typeof process !== 'undefined'", { vars: {}, steps: [] }), false);
+    assert.equal(evaluateCondition("vars.constructor.constructor('return typeof process')() !== 'undefined'", { vars: {}, steps: [] }), false);
+    assert.equal(evaluateCondition("(() => { while (true) {} })()", { vars: {}, steps: [] }), false, "a runaway predicate times out");
+  } finally {
+    delete process.env.SEC_TEST_VM_KEY;
+  }
+});
+
+test("run_script report masks secrets it resolved into step args and vars", async () => {
+  process.env.ELECTRON_MCP_SEC_TEST_SCRIPT = "pw-sec-test-77";
+  try {
+    const server = {
+      _registeredTools: {
+        echo: { callback: async (args) => ({ content: [{ type: "text", text: JSON.stringify({ got: args.v }) }] }) },
+      },
+    };
+    const report = await runScriptEngine(server, {
+      script: [{ tool: "echo", args: { v: "Bearer {{secret:ELECTRON_MCP_SEC_TEST_SCRIPT}}" }, assign: "out" }],
+      captureFailureArtifacts: false,
+    });
+    assert.equal(report.success, true);
+    const text = JSON.stringify(report);
+    assert.ok(!text.includes("pw-sec-test-77"), `leaked: ${text}`);
+    assert.equal(report.timeline[0].args.v, "Bearer [REDACTED]");
+  } finally {
+    delete process.env.ELECTRON_MCP_SEC_TEST_SCRIPT;
   }
 });

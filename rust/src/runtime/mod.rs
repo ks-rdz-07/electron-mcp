@@ -1,11 +1,17 @@
 //! Runtime tools: launch, attach to and drive Electron apps over the Chrome
-//! DevTools Protocol. Stage 2 of the port carries the lifecycle tools and the
-//! core page tools; the rest of the Node server's runtime tools come later.
+//! DevTools Protocol. Stage 3 of the port carries the lifecycle tools, the page
+//! tools and `run_script`; the rest of the Node server's runtime tools come later.
 
+pub mod actions;
+pub mod artifacts;
+pub mod ax;
 pub mod cdp;
 pub mod page;
+pub mod page_tools;
 pub mod paths;
 pub mod process;
+pub mod script;
+pub mod secrets;
 pub mod targets;
 pub mod tools;
 pub mod util;

@@ -43,6 +43,9 @@ function findFreePort(preferred = 9555) {
   });
 }
 
+// The server reads secrets from its own environment, so set this before it is spawned.
+process.env.ELECTRON_MCP_SMOKE_API_KEY_SECRET = "sk_live_smoke_secret_99999";
+
 const DEBUG_PORT = await findFreePort(9555);
 const ATTACH_PORT = await findFreePort(DEBUG_PORT + 1);
 console.log(`[smoke] using ports: start_app=${DEBUG_PORT} attach=${ATTACH_PORT}`);
@@ -554,7 +557,7 @@ async function main() {
       arguments: {
         processId,
         selector: "#name",
-        text: "ada",
+        text: "customer",
         clear: true,
       },
     });
@@ -622,7 +625,7 @@ async function main() {
 
     const waitResult = await client.request("tools/call", {
       name: "wait_for",
-      arguments: { processId, text: "clicked:ada", timeoutMs: 5000 },
+      arguments: { processId, text: "clicked:customer", timeoutMs: 5000 },
     });
     assert(!waitResult.isError, `wait_for error: ${waitResult.content?.[0]?.text}`);
     pass("wait_for");
@@ -1453,7 +1456,7 @@ async function main() {
           processId,
           name: "name",
           role: "textbox",
-          text: "ada",
+          text: "customer",
           clear: true,
           exact: true,
         },
@@ -1478,7 +1481,7 @@ async function main() {
         arguments: {
           processId,
           titleIncludes: "Minimal Electron Fixture",
-          textIncludes: "clicked:ada",
+          textIncludes: "clicked:customer",
           selector: "#go",
           expression: "window.__FIXTURE__.clicks >= 1",
         },
@@ -1826,7 +1829,6 @@ async function main() {
 
     {
       // 8. Secret Redaction check
-      process.env.ELECTRON_MCP_SMOKE_API_KEY_SECRET = "sk_live_smoke_secret_99999";
       const typed = await client.request("tools/call", {
         name: "type_text",
         arguments: { processId, text: "{{secret:ELECTRON_MCP_SMOKE_API_KEY_SECRET}}" },
@@ -1840,7 +1842,6 @@ async function main() {
         arguments: { processId },
       });
       assert(!logs.content?.[0]?.text.includes("sk_live_smoke_secret_99999"), "secret leaked in logs");
-      delete process.env.ELECTRON_MCP_SMOKE_API_KEY_SECRET;
       pass("secret placeholders & redaction");
     }
 

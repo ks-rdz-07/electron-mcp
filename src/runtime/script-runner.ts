@@ -2,11 +2,13 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import * as vm from "node:vm";
 import { registerArtifact } from "./artifacts.js";
 import { resolveProcess } from "./tool-helpers.js";
 import {
 	type ElectronProcess,
 	readScriptEnv,
+	redactSecretsDeep,
 	saveScreenshot,
 	validateOutputPath,
 } from "./process-manager.js";
@@ -65,6 +67,19 @@ export interface ScriptExecutionReport {
 	timeline: StepExecutionResult[];
 	exportedCode?: string;
 	exportedPath?: string;
+}
+
+/**
+ * Evaluate an agent-supplied predicate in a fresh V8 context. The data goes
+ * in as JSON text, so no object from this process (and no `process`) is
+ * reachable from the expression.
+ */
+function runPredicate(expression: string, data: Record<string, unknown>): boolean {
+	const names = Object.keys(data);
+	const sandbox = Object.create(null) as Record<string, string>;
+	sandbox.__data = JSON.stringify(data) ?? "{}";
+	const code = `(() => { const { ${names.join(", ")} } = JSON.parse(__data); return Boolean(${expression}); })()`;
+	return vm.runInNewContext(code, sandbox, { timeout: 1000 }) === true;
 }
 
 export function getByPath(obj: unknown, pathStr: string): unknown {
@@ -148,9 +163,7 @@ export function evaluateCondition(
 			}
 		}
 
-		// Safe predicate evaluator with limited scope
-		const fn = new Function("vars", "steps", `return Boolean(${resolved});`);
-		return Boolean(fn(ctx.vars, ctx.steps));
+		return runPredicate(resolved, { vars: ctx.vars, steps: ctx.steps });
 	} catch {
 		return false;
 	}
@@ -193,8 +206,7 @@ export function evaluateExpectation(
 
 	if (expectConfig.js) {
 		try {
-			const fn = new Function("result", `return Boolean(${expectConfig.js});`);
-			const passed = Boolean(fn(rawOutput));
+			const passed = runPredicate(expectConfig.js, { result: rawOutput });
 			if (!passed) {
 				return {
 					pass: false,
@@ -204,12 +216,20 @@ export function evaluateExpectation(
 		} catch (err) {
 			return {
 				pass: false,
-				error: `Error evaluating expectation JS (${expectConfig.js}): ${err instanceof Error ? err.message : String(err)}`,
+				error: `Error evaluating expectation JS (${expectConfig.js}): ${errorMessage(err)}`,
 			};
 		}
 	}
 
 	return { pass: true };
+}
+
+/** The message of an error that may come from another V8 context. */
+function errorMessage(err: unknown): string {
+	if (err && typeof err === "object" && "message" in err) {
+		return String((err as { message: unknown }).message);
+	}
+	return String(err);
 }
 
 export function generatePlaywrightCode(steps: ScriptStep[], appPath = "."): string {
@@ -342,6 +362,8 @@ export async function runScriptEngine(
 		throw new Error("Invalid script: steps array required");
 	}
 
+	// Every secret this run resolves, masked in the report it returns.
+	const seenSecrets = new Set<string>();
 	const context = {
 		vars: { ...(options.variables || {}) },
 		steps: [] as StepExecutionResult[],
@@ -396,6 +418,7 @@ export async function runScriptEngine(
 
 		const interpolatedArgs = interpolateVariables(rawArgs, context, (secret) => {
 			if (proc?.redactedSecrets) proc.redactedSecrets.add(secret);
+			if (secret) seenSecrets.add(secret);
 		}) as Record<string, unknown>;
 
 		const toolName = step.tool;
@@ -563,7 +586,7 @@ export async function runScriptEngine(
 		}
 	}
 
-	return {
+	const report: ScriptExecutionReport = {
 		success: scriptSuccess,
 		totalSteps: steps.length,
 		passedSteps,
@@ -575,4 +598,6 @@ export async function runScriptEngine(
 		...(exportedCode ? { exportedCode } : {}),
 		...(exportedPath ? { exportedPath } : {}),
 	};
+	// Resolved secrets end up in step args and vars.
+	return redactSecretsDeep(report, seenSecrets);
 }

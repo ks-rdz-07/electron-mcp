@@ -4,6 +4,7 @@
 use crate::bail;
 use crate::runtime::paths::validate_output_path;
 use crate::runtime::process::{Proc, cdp, ensure_monitoring, execute, invalidate, update_targets};
+use crate::runtime::secrets;
 use crate::runtime::targets::{self, Target, pick_page};
 use crate::runtime::util::{Error, Obj, Result, now_ms, num, sleep_ms, with_timeout};
 use base64::Engine;
@@ -38,7 +39,7 @@ pub async fn eval_value(p: &Arc<Proc>, target_id: &str, expression: &str) -> Res
     Ok(result.get("value").cloned().unwrap_or(Value::Null))
 }
 
-fn truthy(v: &Value) -> bool {
+pub fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -326,7 +327,7 @@ pub async fn navigate(
     Ok(json!({ "targetId": tid, "url": info["url"], "title": info["title"] }))
 }
 
-async fn element_center(p: &Arc<Proc>, tid: &str, selector: &str) -> Result<(Value, Value)> {
+pub async fn element_center(p: &Arc<Proc>, tid: &str, selector: &str) -> Result<(Value, Value)> {
     let b = eval_value(
         p,
         tid,
@@ -393,6 +394,8 @@ pub async fn type_text(
     clear: bool,
     press_enter_after: bool,
 ) -> Result<Value> {
+    // `{{secret:NAME}}` resolves here too, and the reply shows it masked.
+    let (text, masked) = secrets::resolve_placeholders(text, &mut |s| p.add_secret(s))?;
     let target = page_target(p, target_id, "page").await?;
     let tid = targets::id(&target).to_string();
     if let Some(sel) = selector {
@@ -420,7 +423,7 @@ pub async fn type_text(
     if press_enter_after {
         press_enter(p, &tid).await?;
     }
-    Ok(json!({ "targetId": tid, "typed": text }))
+    Ok(json!({ "targetId": tid, "typed": masked }))
 }
 
 /// (key, code, windowsVirtualKeyCode, text) for named keys.

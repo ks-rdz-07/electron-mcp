@@ -39343,15 +39343,15 @@ var makeIssue = (params) => {
       message: issueData.message
     };
   }
-  let errorMessage = "";
+  let errorMessage2 = "";
   const maps = errorMaps.filter((m) => !!m).slice().reverse();
   for (const map2 of maps) {
-    errorMessage = map2(fullIssue, { data, defaultError: errorMessage }).message;
+    errorMessage2 = map2(fullIssue, { data, defaultError: errorMessage2 }).message;
   }
   return {
     ...issueData,
     path: fullPath,
-    message: errorMessage
+    message: errorMessage2
   };
 };
 var EMPTY_PATH = [];
@@ -64432,19 +64432,19 @@ var getRefs = (options) => {
 };
 
 // node_modules/zod-to-json-schema/dist/esm/errorMessages.js
-function addErrorMessage(res, key, errorMessage, refs) {
+function addErrorMessage(res, key, errorMessage2, refs) {
   if (!refs?.errorMessages)
     return;
-  if (errorMessage) {
+  if (errorMessage2) {
     res.errorMessage = {
       ...res.errorMessage,
-      [key]: errorMessage
+      [key]: errorMessage2
     };
   }
 }
-function setResponseValueAndErrors(res, key, value, errorMessage, refs) {
+function setResponseValueAndErrors(res, key, value, errorMessage2, refs) {
   res[key] = value;
-  addErrorMessage(res, key, errorMessage, refs);
+  addErrorMessage(res, key, errorMessage2, refs);
 }
 
 // node_modules/zod-to-json-schema/dist/esm/getRelativePath.js
@@ -65758,8 +65758,8 @@ var Protocol = class {
                   if (queuedMessage.type === "response") {
                     resolver(message);
                   } else {
-                    const errorMessage = message;
-                    const error62 = new McpError(errorMessage.error.code, errorMessage.error.message, errorMessage.error.data);
+                    const errorMessage2 = message;
+                    const error62 = new McpError(errorMessage2.error.code, errorMessage2.error.message, errorMessage2.error.data);
                     resolver(error62);
                   }
                 } else {
@@ -67070,23 +67070,23 @@ var Server = class extends Protocol {
       const wrappedHandler = async (request, extra) => {
         const validatedRequest = safeParse2(CallToolRequestSchema, request);
         if (!validatedRequest.success) {
-          const errorMessage = validatedRequest.error instanceof Error ? validatedRequest.error.message : String(validatedRequest.error);
-          throw new McpError(ErrorCode.InvalidParams, `Invalid tools/call request: ${errorMessage}`);
+          const errorMessage2 = validatedRequest.error instanceof Error ? validatedRequest.error.message : String(validatedRequest.error);
+          throw new McpError(ErrorCode.InvalidParams, `Invalid tools/call request: ${errorMessage2}`);
         }
         const { params } = validatedRequest.data;
         const result = await Promise.resolve(handler(request, extra));
         if (params.task) {
           const taskValidationResult = safeParse2(CreateTaskResultSchema, result);
           if (!taskValidationResult.success) {
-            const errorMessage = taskValidationResult.error instanceof Error ? taskValidationResult.error.message : String(taskValidationResult.error);
-            throw new McpError(ErrorCode.InvalidParams, `Invalid task creation result: ${errorMessage}`);
+            const errorMessage2 = taskValidationResult.error instanceof Error ? taskValidationResult.error.message : String(taskValidationResult.error);
+            throw new McpError(ErrorCode.InvalidParams, `Invalid task creation result: ${errorMessage2}`);
           }
           return taskValidationResult.data;
         }
         const validationResult = safeParse2(CallToolResultSchema, result);
         if (!validationResult.success) {
-          const errorMessage = validationResult.error instanceof Error ? validationResult.error.message : String(validationResult.error);
-          throw new McpError(ErrorCode.InvalidParams, `Invalid tools/call result: ${errorMessage}`);
+          const errorMessage2 = validationResult.error instanceof Error ? validationResult.error.message : String(validationResult.error);
+          throw new McpError(ErrorCode.InvalidParams, `Invalid tools/call result: ${errorMessage2}`);
         }
         return validationResult.data;
       };
@@ -67848,12 +67848,12 @@ var McpServer = class {
    * @param errorMessage - The error message.
    * @returns The tool error result.
    */
-  createToolError(errorMessage) {
+  createToolError(errorMessage2) {
     return {
       content: [
         {
           type: "text",
-          text: errorMessage
+          text: errorMessage2
         }
       ],
       isError: true
@@ -67874,8 +67874,8 @@ var McpServer = class {
     const parseResult = await safeParseAsync2(schemaToParse, args ?? {});
     if (!parseResult.success) {
       const error62 = "error" in parseResult ? parseResult.error : "Unknown error";
-      const errorMessage = getParseErrorMessage(error62);
-      throw new McpError(ErrorCode.InvalidParams, `Input validation error: Invalid arguments for tool ${toolName}: ${errorMessage}`);
+      const errorMessage2 = getParseErrorMessage(error62);
+      throw new McpError(ErrorCode.InvalidParams, `Input validation error: Invalid arguments for tool ${toolName}: ${errorMessage2}`);
     }
     return parseResult.data;
   }
@@ -67899,8 +67899,8 @@ var McpServer = class {
     const parseResult = await safeParseAsync2(outputObj, result.structuredContent);
     if (!parseResult.success) {
       const error62 = "error" in parseResult ? parseResult.error : "Unknown error";
-      const errorMessage = getParseErrorMessage(error62);
-      throw new McpError(ErrorCode.InvalidParams, `Output validation error: Invalid structured content for tool ${toolName}: ${errorMessage}`);
+      const errorMessage2 = getParseErrorMessage(error62);
+      throw new McpError(ErrorCode.InvalidParams, `Output validation error: Invalid structured content for tool ${toolName}: ${errorMessage2}`);
     }
   }
   /**
@@ -68112,8 +68112,8 @@ var McpServer = class {
         const parseResult = await safeParseAsync2(argsObj, request.params.arguments ?? {});
         if (!parseResult.success) {
           const error62 = "error" in parseResult ? parseResult.error : "Unknown error";
-          const errorMessage = getParseErrorMessage(error62);
-          throw new McpError(ErrorCode.InvalidParams, `Invalid arguments for prompt ${request.params.name}: ${errorMessage}`);
+          const errorMessage2 = getParseErrorMessage(error62);
+          throw new McpError(ErrorCode.InvalidParams, `Invalid arguments for prompt ${request.params.name}: ${errorMessage2}`);
         }
         const args = parseResult.data;
         const cb = prompt.callback;
@@ -74522,6 +74522,10 @@ async function dragSelector(electronProcess, fromSelector, toSelector, targetId,
   };
 }
 async function typeText(electronProcess, text, options = {}) {
+  const { resolved, masked } = resolveSecretPlaceholders(
+    text,
+    (s) => electronProcess.redactedSecrets.add(s)
+  );
   await updateCDPTargets(electronProcess);
   const target = pickPageTarget(electronProcess, options.targetId);
   if (options.selector) {
@@ -74542,7 +74546,7 @@ async function typeText(electronProcess, text, options = {}) {
     }
   }
   await executeCDPCommand(electronProcess, target.id, "Input.insertText", {
-    text
+    text: resolved
   });
   if (options.pressEnter) {
     await executeCDPCommand(
@@ -74568,7 +74572,7 @@ async function typeText(electronProcess, text, options = {}) {
       }
     );
   }
-  return { targetId: target.id, typed: text };
+  return { targetId: target.id, typed: masked };
 }
 async function waitForCondition(electronProcess, options) {
   const timeoutMs = options.timeoutMs ?? 1e4;
@@ -79567,6 +79571,18 @@ ${mainState?.main?.versions ? `- **Electron Version:** \`${mainState.main.versio
     }
   };
 }
+async function clickRef(proc, ref, targetId) {
+  const point = await resolveActionTarget(proc, { ref, targetId });
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await executeCDPCommand(proc, point.targetId, "Input.dispatchMouseEvent", {
+      type,
+      x: point.x,
+      y: point.y,
+      button: "left",
+      clickCount: 1
+    });
+  }
+}
 async function fillForm(proc, options) {
   await updateCDPTargets(proc);
   const target = pickPageTarget(proc, options.targetId);
@@ -79683,8 +79699,7 @@ async function fillForm(proc, options) {
       const targetBool = Boolean(rawVal);
       if (resolvedRef) {
         await clickByAx(proc, { name: fieldKey, targetId: target.id }).catch(async () => {
-          await resolveActionTarget(proc, { ref: resolvedRef, targetId: target.id });
-          await clickSelector(proc, `body`, target.id);
+          await clickRef(proc, resolvedRef, target.id);
         });
       } else {
         const sel = resolvedSelector || `input[name="${fieldKey}"]`;
@@ -79748,11 +79763,7 @@ async function fillForm(proc, options) {
     }
     try {
       if (/^e\d+$/i.test(submitTarget)) {
-        await resolveActionTarget(proc, {
-          ref: submitTarget,
-          targetId: target.id
-        });
-        await clickSelector(proc, `body`, target.id);
+        await clickRef(proc, submitTarget, target.id);
       } else {
         await clickSelector(proc, submitTarget, target.id);
       }
@@ -82935,6 +82946,14 @@ function registerProfileTools(server2) {
 import * as fs6 from "node:fs";
 import * as os6 from "node:os";
 import * as path7 from "node:path";
+import * as vm from "node:vm";
+function runPredicate(expression, data) {
+  const names = Object.keys(data);
+  const sandbox = /* @__PURE__ */ Object.create(null);
+  sandbox.__data = JSON.stringify(data) ?? "{}";
+  const code = `(() => { const { ${names.join(", ")} } = JSON.parse(__data); return Boolean(${expression}); })()`;
+  return vm.runInNewContext(code, sandbox, { timeout: 1e3 }) === true;
+}
 function getByPath(obj, pathStr) {
   if (obj == null) return void 0;
   const parts = pathStr.replace(/\[(\w+)\]/g, ".$1").split(".").filter(Boolean);
@@ -83000,8 +83019,7 @@ function evaluateCondition(condition, ctx) {
         return Boolean(interpolated);
       }
     }
-    const fn = new Function("vars", "steps", `return Boolean(${resolved});`);
-    return Boolean(fn(ctx.vars, ctx.steps));
+    return runPredicate(resolved, { vars: ctx.vars, steps: ctx.steps });
   } catch {
     return false;
   }
@@ -83036,8 +83054,7 @@ function evaluateExpectation(expectConfig, rawOutput, isError) {
   }
   if (expectConfig.js) {
     try {
-      const fn = new Function("result", `return Boolean(${expectConfig.js});`);
-      const passed = Boolean(fn(rawOutput));
+      const passed = runPredicate(expectConfig.js, { result: rawOutput });
       if (!passed) {
         return {
           pass: false,
@@ -83047,11 +83064,17 @@ function evaluateExpectation(expectConfig, rawOutput, isError) {
     } catch (err) {
       return {
         pass: false,
-        error: `Error evaluating expectation JS (${expectConfig.js}): ${err instanceof Error ? err.message : String(err)}`
+        error: `Error evaluating expectation JS (${expectConfig.js}): ${errorMessage(err)}`
       };
     }
   }
   return { pass: true };
+}
+function errorMessage(err) {
+  if (err && typeof err === "object" && "message" in err) {
+    return String(err.message);
+  }
+  return String(err);
 }
 function generatePlaywrightCode(steps, appPath = ".") {
   const codeLines = [
@@ -83167,6 +83190,7 @@ async function runScriptEngine(server2, options) {
   } else {
     throw new Error("Invalid script: steps array required");
   }
+  const seenSecrets = /* @__PURE__ */ new Set();
   const context = {
     vars: { ...options.variables || {} },
     steps: [],
@@ -83212,6 +83236,7 @@ async function runScriptEngine(server2, options) {
     }
     const interpolatedArgs = interpolateVariables(rawArgs, context, (secret) => {
       if (proc?.redactedSecrets) proc.redactedSecrets.add(secret);
+      if (secret) seenSecrets.add(secret);
     });
     const toolName = step.tool;
     const toolRecord = server2._registeredTools?.[toolName];
@@ -83359,7 +83384,7 @@ async function runScriptEngine(server2, options) {
       exportedCode = jsonRecipe;
     }
   }
-  return {
+  const report = {
     success: scriptSuccess,
     totalSteps: steps.length,
     passedSteps,
@@ -83371,6 +83396,7 @@ async function runScriptEngine(server2, options) {
     ...exportedCode ? { exportedCode } : {},
     ...exportedPath ? { exportedPath } : {}
   };
+  return redactSecretsDeep(report, seenSecrets);
 }
 
 // src/runtime/tools/script.ts

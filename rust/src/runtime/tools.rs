@@ -18,14 +18,14 @@ pub struct Output {
 }
 
 impl Output {
-    fn ok(v: Value) -> Output {
+    pub(crate) fn ok(v: Value) -> Output {
         Output {
             image: None,
             text: pretty(&v),
             is_error: false,
         }
     }
-    fn err(msg: impl Into<String>) -> Output {
+    pub(crate) fn err(msg: impl Into<String>) -> Output {
         Output {
             image: None,
             text: msg.into(),
@@ -34,7 +34,7 @@ impl Output {
     }
 }
 
-fn from(r: Result<Value>) -> Output {
+pub(crate) fn from(r: Result<Value>) -> Output {
     match r {
         Ok(v) => Output::ok(v),
         Err(e) => Output::err(e.message),
@@ -48,19 +48,24 @@ pub fn console_live_logging() -> bool {
     CONSOLE_LIVE.load(Ordering::Relaxed)
 }
 
-struct A<'a>(&'a Map<String, Value>);
+pub fn set_console_live_logging(on: bool) -> bool {
+    CONSOLE_LIVE.store(on, Ordering::Relaxed);
+    on
+}
+
+pub(crate) struct A<'a>(pub &'a Map<String, Value>);
 
 impl A<'_> {
-    fn s(&self, k: &str) -> Option<&str> {
+    pub(crate) fn s(&self, k: &str) -> Option<&str> {
         self.0.get(k).and_then(Value::as_str)
     }
-    fn i(&self, k: &str) -> Option<i64> {
+    pub(crate) fn i(&self, k: &str) -> Option<i64> {
         self.0.get(k).and_then(Value::as_f64).map(|f| f as i64)
     }
-    fn b(&self, k: &str) -> Option<bool> {
+    pub(crate) fn b(&self, k: &str) -> Option<bool> {
         self.0.get(k).and_then(Value::as_bool)
     }
-    fn strings(&self, k: &str) -> Vec<String> {
+    pub(crate) fn strings(&self, k: &str) -> Vec<String> {
         self.0
             .get(k)
             .and_then(Value::as_array)
@@ -92,8 +97,6 @@ fn session(p: &Proc, with_pid: bool, with_app: bool) -> Value {
     o.set("targets", st.targets.clone().unwrap_or_default())
         .build()
 }
-
-const REF_UNSUPPORTED: &str = "ref needs the accessibility snapshot, which this Rust build does not have yet. Use selector instead.";
 
 pub async fn call(name: &str, args: &Map<String, Value>) -> Option<Output> {
     let a = A(args);
@@ -267,46 +270,6 @@ pub async fn call(name: &str, args: &Map<String, Value>) -> Option<Output> {
             .await,
         ),
         "wait_for" => wait_for(&a, pid).await,
-        "click" => from(
-            async {
-                let p = pm::require_running(pid)?;
-                let (selector, r#ref) = (a.s("selector"), a.s("ref"));
-                if selector.is_none() && r#ref.is_none() {
-                    return Err("Must provide either 'selector' or 'ref'".into());
-                }
-                if r#ref.is_some() {
-                    return Err(REF_UNSUPPORTED.into());
-                }
-                let r = page::click(
-                    &p,
-                    selector.unwrap_or(""),
-                    a.s("targetId"),
-                    a.s("button").unwrap_or("left"),
-                )
-                .await?;
-                Ok(Obj::new().opt("processId", pid).extend(&r).build())
-            }
-            .await,
-        ),
-        "type_text" => from(
-            async {
-                let p = pm::require_running(pid)?;
-                if a.s("ref").is_some() {
-                    return Err(REF_UNSUPPORTED.into());
-                }
-                let r = page::type_text(
-                    &p,
-                    a.s("text").unwrap_or(""),
-                    a.s("selector"),
-                    a.s("targetId"),
-                    a.b("clear").unwrap_or(false),
-                    a.b("pressEnter").unwrap_or(false),
-                )
-                .await?;
-                Ok(Obj::new().opt("processId", pid).extend(&r).build())
-            }
-            .await,
-        ),
         "press_key" => from(
             async {
                 let p = pm::require_running(pid)?;
@@ -323,7 +286,7 @@ pub async fn call(name: &str, args: &Map<String, Value>) -> Option<Output> {
             }
             .await,
         ),
-        _ => return None,
+        _ => return Box::pin(crate::runtime::page_tools::call(name, &a, pid)).await,
     })
 }
 

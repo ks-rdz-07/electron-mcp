@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Rust port, stage 3: every page tool except `repro_bundle` (`get_logs`, `pause`, `resume`, `cdp_command`, `hover`, `scroll`, `drag`, `set_console_live`, the cookie and storage tools, `clear_buffers`, `snapshot`, `vision`, `highlight`, `click_ax`, `type_ax`, `handle_dialog`, `assert_ui`, `select_option`, `act_and_verify`, `triage`, `save_storage_state`, `load_storage_state`, `fill_form`, `responsive_theme_matrix`), accessibility refs for `click` and `type_text`, `{{secret:...}}` resolution and masking, and `run_script`. Parity and end-to-end tests cover the new tools.
+
+### Fixed
+
+- `run_script` returned resolved `{{secret:...}}` values in its report (the step `args` and `vars`). The report now masks them.
+- `run_script` `if` and `expect.js` predicates ran in the server process, so an expression could read any environment variable (for example by throwing it as an error message) despite the `ELECTRON_MCP_*` rule. They now run in a separate V8 context that holds only a JSON copy of the data, with a 1 second limit.
+- `type_text` with `selector` typed `{{secret:...}}` placeholders literally; only the `ref` form resolved them. Both now resolve and mask them.
+- `fill_form` clicked the middle of the page instead of the element when a checkbox or the submit button was given as an accessibility ref.
+
 ## [1.0.4] - 2026-12-03
 
 ### Added

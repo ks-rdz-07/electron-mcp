@@ -394,6 +394,20 @@ export type FillFormResult = {
 	};
 };
 
+/** Click the center of the element an accessibility ref names. */
+async function clickRef(proc: ElectronProcess, ref: string, targetId: string): Promise<void> {
+	const point = await resolveActionTarget(proc, { ref, targetId });
+	for (const type of ["mousePressed", "mouseReleased"]) {
+		await executeCDPCommand(proc, point.targetId, "Input.dispatchMouseEvent", {
+			type,
+			x: point.x,
+			y: point.y,
+			button: "left",
+			clickCount: 1,
+		});
+	}
+}
+
 export async function fillForm(
 	proc: ElectronProcess,
 	options: FillFormOptions,
@@ -537,8 +551,7 @@ export async function fillForm(
 			const targetBool = Boolean(rawVal);
 			if (resolvedRef) {
 				await clickByAx(proc, { name: fieldKey, targetId: target.id }).catch(async () => {
-					await resolveActionTarget(proc, { ref: resolvedRef, targetId: target.id });
-					await clickSelector(proc, `body`, target.id);
+					await clickRef(proc, resolvedRef!, target.id);
 				});
 			} else {
 				const sel = resolvedSelector || `input[name="${fieldKey}"]`;
@@ -608,11 +621,7 @@ export async function fillForm(
 
 		try {
 			if (/^e\d+$/i.test(submitTarget)) {
-				await resolveActionTarget(proc, {
-					ref: submitTarget,
-					targetId: target.id,
-				});
-				await clickSelector(proc, `body`, target.id);
+				await clickRef(proc, submitTarget, target.id);
 			} else {
 				await clickSelector(proc, submitTarget, target.id);
 			}

@@ -103,6 +103,24 @@ impl Client {
 
 impl Drop for Client {
     fn drop(&mut self) {
+        // After a failed assertion the app is still up: stop it, or it outlives the server.
+        if std::thread::panicking() {
+            let apps = self.request(
+                "tools/call",
+                json!({ "name": "list_apps", "arguments": {} }),
+            );
+            let text = apps["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap_or("{}");
+            let list: Value = serde_json::from_str(text).unwrap_or_default();
+            for p in list["processes"].as_array().into_iter().flatten() {
+                let args = json!({ "processId": p["id"] });
+                self.request(
+                    "tools/call",
+                    json!({ "name": "stop_app", "arguments": args }),
+                );
+            }
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -128,6 +146,8 @@ fn drives_the_fixture_app() {
         .join("fixtures")
         .join("minimal-electron-app");
     let out_dir = std::env::temp_dir().join(format!("emcp-rust-e2e-{}", std::process::id()));
+    // SAFETY: set before the server starts so it inherits it; no other thread reads it.
+    unsafe { std::env::set_var("ELECTRON_MCP_E2E_SECRET", "e2e-pw-42") };
     let mut c = Client::spawn();
 
     let started = c.ok("start_app", json!({ "appPath": fixture }));
@@ -185,6 +205,8 @@ fn drives_the_fixture_app() {
         json!({ "expression": "document.getElementById('name').value" }),
     );
     assert_eq!(value["result"]["result"]["value"], "rustaa");
+
+    stage3(&mut c, &pid);
 
     let gone = c.ok("wait_for", json!({ "hidden": "#nope", "timeoutMs": 2000 }));
     assert_eq!(gone["matched"], "hidden:#nope");
@@ -251,6 +273,157 @@ fn drives_the_fixture_app() {
     let after = c.ok("list_apps", json!({}));
     assert_eq!(after["processes"], json!([]));
     let _ = std::fs::remove_dir_all(&out_dir);
+}
+
+/// Accessibility refs, the remaining page tools and run_script, on the fixture page.
+fn stage3(c: &mut Client, pid: &str) {
+    let snap = c.ok("snapshot", json!({}));
+    let nodes = snap["nodes"].as_array().unwrap();
+    let find = |name: &str, role: &str| {
+        nodes
+            .iter()
+            .find(|n| n["name"] == name && n["role"] == role)
+            .unwrap_or_else(|| panic!("no {role} {name} in {snap}"))["ref"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let (go, name) = (find("Go", "button"), find("name", "textbox"));
+
+    let typed = c.ok(
+        "type_text",
+        json!({ "ref": name, "text": "{{secret:ELECTRON_MCP_E2E_SECRET}}", "clear": true }),
+    );
+    assert_eq!(typed["typed"], "[REDACTED]");
+    let v = c.ok("evaluate", json!({ "expression": "document.getElementById('name').value + '|' + document.getElementById('status').textContent" }));
+    assert_eq!(
+        v["result"]["result"]["value"], "e2e-pw-42|clicked:rust",
+        "{v}"
+    );
+    let clicked = c.ok("click", json!({ "ref": go }));
+    assert!(clicked["backendDOMNodeId"].as_i64().is_some(), "{clicked}");
+    c.ok(
+        "wait_for",
+        json!({ "text": "clicked:e2e-pw-42", "timeoutMs": 10000 }),
+    );
+    let logs = c.ok("get_logs", json!({ "processId": pid }));
+    assert!(!logs.to_string().contains("e2e-pw-42"));
+
+    c.ok(
+        "type_ax",
+        json!({ "name": "name", "text": "ax", "clear": true }),
+    );
+    let ax = c.ok("click_ax", json!({ "name": "Go", "role": "button" }));
+    assert_eq!(ax["role"], "button");
+    c.ok(
+        "wait_for",
+        json!({ "text": "clicked:ax", "timeoutMs": 10000 }),
+    );
+
+    c.ok("hover", json!({ "selector": "#go" }));
+    let hovered = c.ok(
+        "evaluate",
+        json!({ "expression": "window.__FIXTURE__.hovered === true" }),
+    );
+    assert_eq!(hovered["result"]["result"]["value"], true);
+    let scrolled = c.ok("scroll", json!({ "selector": "#scroller", "deltaY": 100 }));
+    assert_eq!(scrolled["deltaY"], 100);
+
+    let picked = c.ok(
+        "select_option",
+        json!({ "selector": "#color", "label": "Blue" }),
+    );
+    assert_eq!(picked["value"], "blue");
+    let filled = c.ok(
+        "fill_form",
+        json!({ "fields": { "#name": "filled" }, "waitIdle": false }),
+    );
+    assert_eq!(filled["filledCount"], 1);
+    let v = c.ok(
+        "evaluate",
+        json!({ "expression": "document.getElementById('name').value" }),
+    );
+    assert_eq!(v["result"]["result"]["value"], "filled");
+
+    let url = "http://localhost/";
+    let set = c.ok(
+        "set_cookie",
+        json!({ "name": "c1", "value": "v1", "url": url }),
+    );
+    assert_eq!(set["success"], true);
+    let got = c.ok("get_cookies", json!({ "urls": [url] }));
+    assert!(
+        got["cookies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|k| k["name"] == "c1"),
+        "{got}"
+    );
+    c.ok("delete_cookie", json!({ "name": "c1", "url": url }));
+    let got = c.ok("get_cookies", json!({ "urls": [url] }));
+    assert_eq!(got["cookies"], json!([]));
+    let stored = c.ok(
+        "set_storage",
+        json!({ "entries": { "k": "v" }, "clear": true }),
+    );
+    assert_eq!(stored["keys"], json!(["k"]));
+    let read = c.ok("get_storage", json!({}));
+    assert_eq!(read["entries"], json!({ "k": "v" }));
+
+    c.ok("handle_dialog", json!({ "action": "accept" }));
+    c.ok(
+        "evaluate",
+        json!({ "expression": "setTimeout(() => alert('e2e-dialog'), 10); 1" }),
+    );
+    let mut seen = json!([]);
+    for _ in 0..40 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let r = c.ok("handle_dialog", json!({ "action": "accept" }));
+        if !r["seen"].as_array().unwrap().is_empty() {
+            seen = r["seen"].clone();
+            break;
+        }
+    }
+    assert_eq!(seen[0]["message"], "e2e-dialog", "{seen}");
+    let cleared = c.ok("handle_dialog", json!({ "clear": true }));
+    assert_eq!(cleared["cleared"], true);
+
+    let pass = c.ok(
+        "assert_ui",
+        json!({ "selector": "#go", "titleIncludes": "Minimal" }),
+    );
+    assert_eq!(pass["pass"], true, "{pass}");
+    let fail = c.ok("assert_ui", json!({ "selector": "#nope" }));
+    assert_eq!(fail["pass"], false);
+
+    let report = c.ok(
+        "run_script",
+        json!({
+            "script": [
+                { "tool": "page_info", "assign": "info" },
+                { "tool": "assert_ui", "args": { "titleIncludes": "{{vars.info.title}}" },
+                  "expect": { "equals": { "path": "pass", "value": true } } },
+                { "tool": "evaluate", "args": { "expression": "1 + 1" },
+                  "if": "vars.info.readyState === 'complete'",
+                  "expect": { "js": "result.result.result.value === 2" } },
+                { "tool": "evaluate", "args": { "expression": "1" }, "if": "vars.info.title === 'other'" },
+            ],
+        }),
+    );
+    assert_eq!(report["success"], true, "{report}");
+    assert_eq!(
+        (
+            report["passedSteps"].clone(),
+            report["skippedSteps"].clone()
+        ),
+        (json!(3), json!(1))
+    );
+
+    let vision = c.ok("vision", json!({ "includeScreenshot": false }));
+    assert_eq!(vision["page"]["title"], "Minimal Electron Fixture");
+    let triage = c.ok("triage", json!({}));
+    assert_eq!(triage["status"], "running");
 }
 
 fn dirs_home() -> PathBuf {
