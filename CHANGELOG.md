@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
 ### Changed
 
 - The npm package now ships the Rust server as prebuilt per-platform packages (`@radaztech/electronjs-desktop-mcp-tool-<platform>-<arch>`, optional dependencies, no install scripts). The `electronjs-desktop-mcp-tool` command is a small launcher that runs the matching binary and falls back to the bundled Node server (`dist/index.js`) when none is installed or `ELECTRON_MCP_USE_NODE=1` is set. Release tags build the binaries for six targets, attach them to the GitHub release and publish the packages when an `NPM_TOKEN` secret exists.
@@ -86,7 +88,8 @@ First release.
 - `resolve_stack` / `triage` read source maps and original sources from disk only when the file at the frame's `file://` path is the script that actually ran, so a page cannot read local files by spoofing a path with `//# sourceURL=`.
 - Tools never write to, or read from, system folders and credential stores (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `.config/gh`, `.git-credentials`, `.npmrc`, `.netrc`, `.pypirc` and others), even with no allowlist set.
 
-[Unreleased]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/compare/v1.0.5...HEAD
+[Unreleased]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.1.0
 [1.0.5]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.5
 [1.0.4]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.4
 [1.0.3]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.3

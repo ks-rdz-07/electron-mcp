@@ -1,6 +1,6 @@
 {
   "name": "@radaztech/electronjs-desktop-mcp-tool-darwin-arm64",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "description": "Prebuilt darwin-arm64 binary of @radaztech/electronjs-desktop-mcp-tool (installed automatically by the main package)",
   "os": [
     "darwin"

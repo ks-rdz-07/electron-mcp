@@ -1,6 +1,6 @@
 {
   "name": "@radaztech/electronjs-desktop-mcp-tool",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "description": "One MCP server for Electron: drive and debug running apps over CDP, plus Electron security audits, IPC scaffolding, CSP/fuses config, build-error diagnosis and version migration",
   "type": "module",
   "main": "dist/index.js",
@@ -64,11 +64,11 @@
     "access": "public"
   },
   "optionalDependencies": {
-    "@radaztech/electronjs-desktop-mcp-tool-win32-x64": "1.0.5",
-    "@radaztech/electronjs-desktop-mcp-tool-win32-arm64": "1.0.5",
-    "@radaztech/electronjs-desktop-mcp-tool-darwin-x64": "1.0.5",
-    "@radaztech/electronjs-desktop-mcp-tool-darwin-arm64": "1.0.5",
-    "@radaztech/electronjs-desktop-mcp-tool-linux-x64": "1.0.5",
-    "@radaztech/electronjs-desktop-mcp-tool-linux-arm64": "1.0.5"
+    "@radaztech/electronjs-desktop-mcp-tool-win32-x64": "1.1.0",
+    "@radaztech/electronjs-desktop-mcp-tool-win32-arm64": "1.1.0",
+    "@radaztech/electronjs-desktop-mcp-tool-darwin-x64": "1.1.0",
+    "@radaztech/electronjs-desktop-mcp-tool-darwin-arm64": "1.1.0",
+    "@radaztech/electronjs-desktop-mcp-tool-linux-x64": "1.1.0",
+    "@radaztech/electronjs-desktop-mcp-tool-linux-arm64": "1.1.0"
   }
 }

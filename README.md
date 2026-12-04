@@ -60,7 +60,7 @@ Both builds expose the same tools. Set `ELECTRON_MCP_USE_NODE=1` to force the No
 npx -y @radaztech/electronjs-desktop-mcp-tool
 ```
 
-npx downloads the package on first run and caches it. To pin a version, use `@radaztech/electronjs-desktop-mcp-tool@1.0.5`.
+npx downloads the package on first run and caches it. To pin a version, use `@radaztech/electronjs-desktop-mcp-tool@1.1.0`.
 
 **Option 2: global install**
 
