@@ -77379,6 +77379,14 @@ async function removeBreakpoint(electronProcess, breakpointId, targetId) {
   }
   return { ok: true, breakpointId };
 }
+function readFrameFile(fileUrl) {
+  try {
+    const filePath = validateOutputPath(filePathFromUrl(fileUrl));
+    return fs4.existsSync(filePath) ? fs4.readFileSync(filePath, "utf8") : void 0;
+  } catch {
+    return void 0;
+  }
+}
 async function resolveStack(electronProcess, options) {
   if (!Array.isArray(options.frames) || options.frames.length === 0) {
     throw new Error("frames must be a non-empty array");
@@ -77409,14 +77417,10 @@ async function resolveStack(electronProcess, options) {
         }
       }
       if (frame.url?.startsWith("file://")) {
-        try {
-          const filePath = filePathFromUrl(frame.url);
-          if (fs4.existsSync(filePath)) {
-            const body = fs4.readFileSync(filePath, "utf8");
-            sourceCache.set(key, body);
-            return body;
-          }
-        } catch {
+        const body = readFrameFile(frame.url);
+        if (body !== void 0) {
+          sourceCache.set(key, body);
+          return body;
         }
       }
       return void 0;
@@ -82888,7 +82892,7 @@ function registerProfileTools(server2) {
       const [traceRes, cpuRes, covRes, auditRes, metricsRes] = await Promise.all([
         stopTracing(proc).catch((e) => ({ error: String(e) })),
         stopCpuProfile(proc, void 0).catch((e) => ({ error: String(e) })),
-        stopCoverage(proc, targetId).catch((e) => ({ error: String(e) })),
+        stopCoverage(proc).catch((e) => ({ error: String(e) })),
         runPerfAudit(proc, { targetId, includeAudits: true, includeNavTiming: true }).catch((e) => ({ error: String(e) })),
         getPerformanceMetrics(proc, targetId).catch((e) => ({ error: String(e) }))
       ]);

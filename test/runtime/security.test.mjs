@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { resolveSecretPlaceholders, validateOutputPath } from "../../.tsbuild/runtime/process-manager.js";
-import { resolveSourceMapping } from "../../.tsbuild/runtime/power-tools.js";
+import { readFrameFile, resolveSourceMapping } from "../../.tsbuild/runtime/power-tools.js";
 import {
   evaluateCondition,
   evaluateExpectation,
@@ -150,5 +150,18 @@ test("run_script report masks secrets it resolved into step args and vars", asyn
     assert.equal(report.timeline[0].args.v, "Bearer [REDACTED]");
   } finally {
     delete process.env.ELECTRON_MCP_SEC_TEST_SCRIPT;
+  }
+});
+
+// resolve_stack frames are tool arguments: a file:// frame must not read credential files.
+test("resolve_stack frame files go through the path guard", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "emcp-sec-"));
+  try {
+    fs.writeFileSync(path.join(dir, "app.js"), "line0");
+    assert.equal(readFrameFile(pathToFileURL(path.join(dir, "app.js")).href), "line0");
+    assert.equal(readFrameFile(pathToFileURL(path.join(os.homedir(), ".ssh", "id_rsa")).href), undefined);
+    assert.equal(readFrameFile(pathToFileURL(path.join(os.homedir(), ".npmrc")).href), undefined);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

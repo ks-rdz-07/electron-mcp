@@ -15,7 +15,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 /// `withProcess` / the try-catch around `requireRunningProcess`.
-async fn with_proc<F, Fut>(pid: Option<&str>, f: F) -> Output
+pub(crate) async fn with_proc<F, Fut>(pid: Option<&str>, f: F) -> Output
 where
     F: FnOnce(Arc<Proc>) -> Fut,
     Fut: Future<Output = Result<Value>>,

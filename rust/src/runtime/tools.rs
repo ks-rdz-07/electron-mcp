@@ -286,7 +286,16 @@ pub async fn call(name: &str, args: &Map<String, Value>) -> Option<Output> {
             }
             .await,
         ),
-        _ => return Box::pin(crate::runtime::page_tools::call(name, &a, pid)).await,
+        _ => {
+            use crate::runtime::{network, page_tools, profile};
+            if let Some(out) = Box::pin(page_tools::call(name, &a, pid)).await {
+                return Some(out);
+            }
+            if let Some(out) = Box::pin(network::call(name, &a, pid)).await {
+                return Some(out);
+            }
+            return Box::pin(profile::call(name, &a, pid)).await;
+        }
     })
 }
 

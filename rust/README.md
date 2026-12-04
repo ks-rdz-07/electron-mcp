@@ -1,10 +1,10 @@
 # electronjs-desktop-mcp-tool (Rust port)
 
-Status: **stage 3**. This crate ports part of the Node server to Rust:
+Status: **stage 4**. This crate ports part of the Node server to Rust:
 
 - the 18 `electron_*` knowledge tools, which analyze or generate code from
   their arguments;
-- 52 runtime tools that launch, attach to and drive Electron apps over the
+- 87 runtime tools that launch, attach to and drive Electron apps over the
   Chrome DevTools Protocol:
   - lifecycle: `start_app`, `attach`, `attach_by_pid`, `find_apps`,
     `discover_apps`, `stop_app`, `list_apps`, `diagnose`, `doctor`;
@@ -17,12 +17,23 @@ Status: **stage 3**. This crate ports part of the Node server to Rust:
     `highlight`, `click_ax`, `type_ax`, `handle_dialog`, `assert_ui`,
     `select_option`, `act_and_verify`, `triage`, `save_storage_state`,
     `load_storage_state`, `fill_form`, `responsive_theme_matrix`;
+  - network: `get_network_log`, `get_response_body`, `block_urls`,
+    `set_extra_headers`, `network_stub`, `clear_network_stubs`,
+    `wait_network_idle`, `export_har`, `emulate_network`, `get_downloads`,
+    `network_failure_report`, `offline_resilience_check`;
+  - profiling and debugging: `start_tracing`, `stop_tracing`,
+    `get_performance_metrics`, `start_cpu_profile`, `stop_cpu_profile`,
+    `heap_snapshot`, `diff_screenshot`, `get_audit_issues`,
+    `start_coverage`, `stop_coverage`, `set_file_input`, `emulate`,
+    `start_screencast`, `stop_screencast`, `set_breakpoint`,
+    `remove_breakpoint`, `resolve_stack`, `perf_audit`, `capture_mhtml`,
+    `virtual_clock`, `print_pdf`, `perf_snapshot`, `leak_check`;
   - `run_script`;
 - the `electron://server` resource.
 
 Every page tool of the Node server is ported except `repro_bundle`, which
-needs main-process tools. The network, performance, main-process, IPC and
-desktop tools are not ported yet, so for normal use install the npm package
+needs main-process tools, and so is every network and profiling tool. The
+main-process, IPC and desktop tools are not ported yet, so for normal use install the npm package
 as the main README describes.
 
 The binary speaks MCP over stdio, like the Node server, and sends the same

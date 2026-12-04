@@ -2,7 +2,7 @@
 name = "electronjs-desktop-mcp-tool"
 version = "1.0.4"
 edition = "2024"
-description = "MCP server for Electron development (Rust port, stage 2: knowledge tools and core runtime tools)"
+description = "MCP server for Electron development (Rust port, stage 4: knowledge, page, network and profiling tools)"
 license = "MIT"
 repository = "https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool"
 publish = false
@@ -14,5 +14,6 @@ regex = "1.13.2"
 rmcp = { version = "3.12.1", features = ["server", "transport-io"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
+sha2 = "0.11.3"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "io-std", "io-util", "net", "process", "time", "sync", "fs"] }
 tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect"] }
