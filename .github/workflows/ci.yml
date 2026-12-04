@@ -85,10 +85,58 @@ jobs:
         if: runner.os == 'Windows'
         run: cargo test
 
+  binaries:
+    # Prebuilt Rust binaries for the npm platform packages; only for a v* tag, after the tests passed.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, rust]
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { platform: win32-x64, os: windows-latest, target: x86_64-pc-windows-msvc, native: true }
+          - { platform: win32-arm64, os: windows-latest, target: aarch64-pc-windows-msvc, native: false }
+          - { platform: darwin-arm64, os: macos-latest, target: aarch64-apple-darwin, native: true }
+          - { platform: darwin-x64, os: macos-latest, target: x86_64-apple-darwin, native: false }
+          - { platform: linux-x64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, native: true }
+          - { platform: linux-arm64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, native: true }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "22"
+      - run: rustup target add ${{ matrix.target }}
+      - name: Install musl tools
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build
+        working-directory: rust
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Collect the binary
+        shell: bash
+        run: |
+          mkdir out
+          cp rust/target/${{ matrix.target }}/release/electronjs-desktop-mcp-tool* out/
+          rm -f out/*.d out/*.pdb
+          ls -l out
+      - name: Smoke test (--version, MCP initialize + tools/list)
+        if: matrix.native
+        shell: bash
+        run: |
+          bin="$(ls out/electronjs-desktop-mcp-tool*)"
+          [ "$("$bin" --version)" = "$(node -p "require('./package.json').version")" ]
+          node scripts/smoke-binary.mjs "$bin"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: binary-${{ matrix.platform }}
+          path: out/*
+          if-no-files-found: error
+
   release:
     # Runs only for a v* tag, and only after every test job passed.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, rust]
+    needs: [test, rust, binaries]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -102,7 +150,72 @@ jobs:
         run: |
           awk -v v="${GITHUB_REF_NAME#v}" 'index($0, "## [" v "]") == 1 {f=1; next} /^## \[|^\[[^]]+\]: / {f=0} f' CHANGELOG.md > notes.md
           [ -s notes.md ] || { echo "::error::no '## [${GITHUB_REF_NAME#v}]' section in CHANGELOG.md"; exit 1; }
-      - name: Create GitHub release
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: binary-*
+          path: assets
+      - name: Create GitHub release with the binaries attached
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+        run: |
+          # Name each asset after its platform; the artifact folder name carries it.
+          for d in assets/binary-*; do
+            p="${d#assets/binary-}"
+            f="$(ls "$d")"
+            case "$f" in *.exe) ext=.exe ;; *) ext= ;; esac
+            mv "$d/$f" "assets/electronjs-desktop-mcp-tool-$p$ext"
+          done
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md assets/electronjs-desktop-mcp-tool-*
+
+  publish:
+    # Publishes the 6 platform packages, then the main package. Skipped (with a notice) without an NPM_TOKEN secret.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - name: Check for NPM_TOKEN
+        id: token
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then echo "have=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::NPM_TOKEN secret is not set, skipping npm publish"; fi
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: steps.token.outputs.have == 'true'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: steps.token.outputs.have == 'true'
+        with:
+          node-version: "22"
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        if: steps.token.outputs.have == 'true'
+        with:
+          pattern: binary-*
+          path: binaries
+      - name: Versions agree
+        if: steps.token.outputs.have == 'true'
+        run: node --test test/versions.test.mjs
+      - name: Publish platform packages, then the main package
+        if: steps.token.outputs.have == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -eu
+          version="$(node -p "require('./package.json').version")"
+          main="$(node -p "require('./package.json').name")"
+          publish() { # dir, name
+            if npm view "$2@$version" version >/dev/null 2>&1; then echo "$2@$version already published, skipping"
+            else npm publish "$1" --access public --provenance; fi
+          }
+          for p in win32-x64 win32-arm64 darwin-x64 darwin-arm64 linux-x64 linux-arm64; do
+            pkg="build/$p"
+            mkdir -p "$pkg/bin"
+            cp npm/$p/package.json npm/$p/README.md LICENSE "$pkg/"
+            cp binaries/binary-$p/* "$pkg/bin/"
+            chmod 755 "$pkg"/bin/*
+            publish "$pkg" "$main-$p"
+          done
+          publish . "$main"

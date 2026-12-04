@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The npm package now ships the Rust server as prebuilt per-platform packages (`@radaztech/electronjs-desktop-mcp-tool-<platform>-<arch>`, optional dependencies, no install scripts). The `electronjs-desktop-mcp-tool` command is a small launcher that runs the matching binary and falls back to the bundled Node server (`dist/index.js`) when none is installed or `ELECTRON_MCP_USE_NODE=1` is set. Release tags build the binaries for six targets, attach them to the GitHub release and publish the packages when an `NPM_TOKEN` secret exists.
+
 ### Fixed
 
 - `stop_app` could hang for 30 seconds per open DevTools connection (minutes with several pages or workers) when the app had stopped responding, because it waited for each socket to close, one at a time, before killing the app. It now kills an app it started first, and gives each socket at most 1 second, closing them in parallel. On Windows it also kills the whole process tree at once, so renderer and GPU processes are no longer left running after the main process exits.

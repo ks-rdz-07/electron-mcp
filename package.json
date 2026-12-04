@@ -5,9 +5,10 @@
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "electronjs-desktop-mcp-tool": "dist/index.js"
+    "electronjs-desktop-mcp-tool": "bin/launcher.js"
   },
   "files": [
+    "bin/launcher.js",
     "dist/index.js",
     "README.md",
     "LICENSE",
@@ -19,10 +20,11 @@
     "typecheck": "tsc --noEmit",
     "build:tests": "tsc",
     "test": "npm run build && npm run build:tests && npm run test:unit && npm run test:smoke",
-    "test:unit": "node --test --test-timeout=300000 test/runtime/unit-helpers.test.mjs test/runtime/probe.test.mjs test/runtime/monitor.test.mjs test/runtime/main-target.test.mjs test/runtime/security.test.mjs .tsbuild/knowledge/instructions.test.js .tsbuild/knowledge/static-analysis.test.js .tsbuild/knowledge/tools/tools.test.js test/server.test.mjs test/readme.test.mjs",
+    "test:unit": "node --test --test-timeout=300000 test/runtime/unit-helpers.test.mjs test/runtime/probe.test.mjs test/runtime/monitor.test.mjs test/runtime/main-target.test.mjs test/runtime/security.test.mjs .tsbuild/knowledge/instructions.test.js .tsbuild/knowledge/static-analysis.test.js .tsbuild/knowledge/tools/tools.test.js test/server.test.mjs test/readme.test.mjs test/launcher.test.mjs test/versions.test.mjs",
     "test:smoke": "node test/smoke.mjs",
     "test:e2e": "node test/runtime/mcp-smoke.mjs",
-    "pack:check": "npm pack --dry-run"
+    "pack:check": "node scripts/pack-check.mjs",
+    "sync-version": "node scripts/sync-version.mjs"
   },
   "keywords": [
     "electron",
@@ -60,5 +62,13 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "optionalDependencies": {
+    "@radaztech/electronjs-desktop-mcp-tool-win32-x64": "1.0.5",
+    "@radaztech/electronjs-desktop-mcp-tool-win32-arm64": "1.0.5",
+    "@radaztech/electronjs-desktop-mcp-tool-darwin-x64": "1.0.5",
+    "@radaztech/electronjs-desktop-mcp-tool-darwin-arm64": "1.0.5",
+    "@radaztech/electronjs-desktop-mcp-tool-linux-x64": "1.0.5",
+    "@radaztech/electronjs-desktop-mcp-tool-linux-arm64": "1.0.5"
   }
 }

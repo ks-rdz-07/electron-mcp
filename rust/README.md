@@ -60,6 +60,14 @@ tool names, input schemas and output text. Known differences:
   predicate is false and `expect.js` fails.
 - Validation errors share the Node prefix but word the detail differently.
 
+## Shipping through npm
+
+The npm package `@radaztech/electronjs-desktop-mcp-tool` runs this binary when it can. `bin/launcher.js` looks up `@radaztech/electronjs-desktop-mcp-tool-<platform>-<arch>` (an optional dependency, one per win32/darwin/linux and x64/arm64), runs its `bin/electronjs-desktop-mcp-tool` with inherited stdio, forwards signals and the exit code, and otherwise runs the Node server. Linux builds are static musl, so they run on any distro. Release tags build all six, see "Releasing" in [CONTRIBUTING.md](../CONTRIBUTING.md), which also lists the one-time first publish and the `NPM_TOKEN` secret.
+
+`rust/Cargo.toml` carries the same version as `package.json`; `npm run sync-version` keeps them aligned and `test/versions.test.mjs` checks it.
+
+Check a binary by hand: `node scripts/smoke-binary.mjs ./target/release/electronjs-desktop-mcp-tool` (initialize, then `tools/list` must return 129 tools).
+
 ## Build
 
 ```sh
