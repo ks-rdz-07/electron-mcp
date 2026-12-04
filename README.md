@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/ks-rdz-07/electronjs-desktop-mcp-tool/main/assets/icon.png" alt="" width="96" height="96">
+
 # electronjs-desktop-mcp-tool
 
 [![CI](https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/actions/workflows/ci.yml)

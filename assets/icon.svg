@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Desktop app control icon">
+  <rect width="512" height="512" rx="112" fill="#17243B"/>
+  <path d="M104 143a27 27 0 0 1 27-27h250a27 27 0 0 1 27 27v222a27 27 0 0 1-27 27H131a27 27 0 0 1-27-27z" fill="#F4F7F7"/>
+  <path d="M104 143a27 27 0 0 1 27-27h250a27 27 0 0 1 27 27v45H104z" fill="#47D8BE"/>
+  <circle cx="142" cy="152" r="8" fill="#17243B"/>
+  <circle cx="170" cy="152" r="8" fill="#17243B"/>
+  <path d="M169 306c20 39 69 58 115 42 35-12 59-43 64-78" fill="none" stroke="#47D8BE" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="168" cy="305" r="17" fill="#47D8BE"/>
+  <circle cx="348" cy="266" r="17" fill="#47D8BE"/>
+  <path d="m226 218 16 91 23-24 29 48 25-15-29-48 32-10z" fill="#17243B" stroke="#F4F7F7" stroke-width="8" stroke-linejoin="round"/>
+</svg>
