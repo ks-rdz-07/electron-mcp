@@ -21,7 +21,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server that lets an 
 - **Runtime tools (111):** start or attach to a running Electron app over the Chrome DevTools Protocol, then look at it (screenshot, accessibility snapshot, DOM), drive it (click, type, keys, drag), run JavaScript in the renderer or main process, and read console, network, IPC and performance data.
 - **Knowledge and audit tools (18, `electron_*`):** audit `BrowserWindow` options, preload and IPC code for security problems, scaffold IPC channels and preload bridges, generate CSP and fuses config, diagnose build errors, and produce version migration checklists. These are pure functions over the text you pass in. They never touch an app, a file or the network.
 
-One stdio server, one binary (`electronjs-desktop-mcp-tool`), bundled into a single file with no runtime dependencies. Electron itself is optional and is never downloaded at install time.
+One stdio server, one command (`electronjs-desktop-mcp-tool`): a prebuilt native binary where one exists for your platform, otherwise a single-file Node bundle with no runtime dependencies. Electron itself is optional and is never downloaded at install time.
 
 ## Contents
 
@@ -40,12 +40,19 @@ One stdio server, one binary (`electronjs-desktop-mcp-tool`), bundled into a sin
 
 ## Requirements
 
-- Node.js 20.11 or newer (tested on 20 and 22)
+- Node.js 20.11 or newer (tested on 20 and 22). The npm command is a small Node launcher, so Node is needed even when the native binary runs.
 - For `start_app`: an Electron binary (see [Electron binary](#electron-binary)). Attaching to an app that is already running needs no Electron install.
 
 ## Install
 
 Published on npm as [`@radaztech/electronjs-desktop-mcp-tool`](https://www.npmjs.com/package/@radaztech/electronjs-desktop-mcp-tool).
+
+The npm package picks the best build for your machine, with no install scripts and no downloads at install time:
+
+- **Native binary first.** The package lists one optional dependency per platform (`@radaztech/electronjs-desktop-mcp-tool-<platform>-<arch>` for win32, darwin and linux on x64 and arm64). npm installs only the one that matches your OS and CPU, and the `electronjs-desktop-mcp-tool` command runs that Rust binary.
+- **Node fallback.** If no matching binary is installed (an unsupported platform, `npm install --no-optional`, or `ELECTRON_MCP_USE_NODE=1`), the same command runs the bundled Node server, `dist/index.js`. The fallback prints one line to stderr; stdout always carries only MCP messages.
+
+Both builds expose the same tools. Set `ELECTRON_MCP_USE_NODE=1` to force the Node server. The Rust binary has a few documented differences, see [rust/README.md](rust/README.md).
 
 **Option 1: npx (no install)**
 

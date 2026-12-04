@@ -1,0 +1,25 @@
+{
+  "name": "@radaztech/electronjs-desktop-mcp-tool-win32-arm64",
+  "version": "1.0.5",
+  "description": "Prebuilt win32-arm64 binary of @radaztech/electronjs-desktop-mcp-tool (installed automatically by the main package)",
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "files": [
+    "bin/",
+    "LICENSE",
+    "README.md"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool.git"
+  },
+  "homepage": "https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool#readme",
+  "publishConfig": {
+    "access": "public"
+  }
+}
