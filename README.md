@@ -53,7 +53,7 @@ Published on npm as [`@radaztech/electronjs-desktop-mcp-tool`](https://www.npmjs
 npx -y @radaztech/electronjs-desktop-mcp-tool
 ```
 
-npx downloads the package on first run and caches it. To pin a version, use `@radaztech/electronjs-desktop-mcp-tool@1.0.4`.
+npx downloads the package on first run and caches it. To pin a version, use `@radaztech/electronjs-desktop-mcp-tool@1.0.5`.
 
 **Option 2: global install**
 

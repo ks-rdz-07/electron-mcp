@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-04
+
 ### Added
 
 - Rust port, stage 3: every page tool except `repro_bundle` (`get_logs`, `pause`, `resume`, `cdp_command`, `hover`, `scroll`, `drag`, `set_console_live`, the cookie and storage tools, `clear_buffers`, `snapshot`, `vision`, `highlight`, `click_ax`, `type_ax`, `handle_dialog`, `assert_ui`, `select_option`, `act_and_verify`, `triage`, `save_storage_state`, `load_storage_state`, `fill_form`, `responsive_theme_matrix`), accessibility refs for `click` and `type_text`, `{{secret:...}}` resolution and masking, and `run_script`. Parity and end-to-end tests cover the new tools.
@@ -76,7 +78,8 @@ First release.
 - `resolve_stack` / `triage` read source maps and original sources from disk only when the file at the frame's `file://` path is the script that actually ran, so a page cannot read local files by spoofing a path with `//# sourceURL=`.
 - Tools never write to, or read from, system folders and credential stores (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `.config/gh`, `.git-credentials`, `.npmrc`, `.netrc`, `.pypirc` and others), even with no allowlist set.
 
-[Unreleased]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.5
 [1.0.4]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.4
 [1.0.3]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.3
 [1.0.2]: https://github.com/ks-rdz-07/electronjs-desktop-mcp-tool/releases/tag/v1.0.2

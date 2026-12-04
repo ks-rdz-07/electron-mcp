@@ -75292,7 +75292,7 @@ function registerTool(server2, name, options, cb) {
 }
 
 // src/runtime/server-info.ts
-var SERVER_VERSION = true ? "1.0.4" : createRequire(import.meta.url)("../../package.json").version;
+var SERVER_VERSION = true ? "1.0.5" : createRequire(import.meta.url)("../../package.json").version;
 var startedAt = Date.now();
 function resolveElectronBinary() {
   const found = findElectronBinary();
