@@ -73274,22 +73274,29 @@ async function attachToDebugPort(debugPort, name) {
   processEvents.emitEvent({ type: "process_attached", processId: id });
   return electronProcess;
 }
+var CLIENT_CLOSE_TIMEOUT_MS = 1e3;
 async function closeClient(client) {
   if (!client) return;
+  let timer;
   try {
-    await client.close();
+    await Promise.race([
+      client.close(),
+      new Promise((resolve3) => {
+        timer = setTimeout(resolve3, CLIENT_CLOSE_TIMEOUT_MS);
+      })
+    ]);
   } catch (err) {
     log.error("Error closing CDP client:", err);
+  } finally {
+    clearTimeout(timer);
   }
 }
 async function closeAllClients(electronProcess) {
-  await closeClient(electronProcess.cdpClient);
+  const clients = [electronProcess.cdpClient, ...electronProcess.monitorClients.values()];
   electronProcess.cdpClient = void 0;
   electronProcess.cdpTargetId = void 0;
-  for (const [, client] of electronProcess.monitorClients) {
-    await closeClient(client);
-  }
   electronProcess.monitorClients.clear();
+  await Promise.all(clients.map(closeClient));
 }
 async function killProcessTree(pid) {
   if (process.platform === "win32") {
@@ -73316,8 +73323,8 @@ async function stopElectronApp(id) {
     return true;
   }
   runProcessCleanup(id);
-  await closeAllClients(electronProcess);
   if (electronProcess.attached) {
+    await closeAllClients(electronProcess);
     electronProcess.status = "stopped";
     processEvents.emitEvent({
       type: "process_stopped",
@@ -73328,7 +73335,7 @@ async function stopElectronApp(id) {
     return true;
   }
   if (electronProcess.status === "running" && electronProcess.pid) {
-    if (electronProcess.process && !electronProcess.process.killed) {
+    if (process.platform !== "win32" && electronProcess.process && !electronProcess.process.killed) {
       try {
         electronProcess.process.kill("SIGTERM");
       } catch {
@@ -73339,6 +73346,7 @@ async function stopElectronApp(id) {
       await killProcessTree(electronProcess.pid);
     }
   }
+  await closeAllClients(electronProcess);
   electronProcess.status = "stopped";
   processEvents.emitEvent({ type: "process_stopped", processId: id });
   electronProcesses.delete(id);

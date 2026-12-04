@@ -189,10 +189,10 @@ test("discoverDebugPorts finds a CDP endpoint inside a scanned range", async () 
  * @returns {Promise<{start: number, end: number, close: () => Promise<void>}>}
  */
 async function startSilentRange(count) {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const probe = await startSilentServer();
-    const start = probe.port + 1;
-    await probe.close();
+  for (let attempt = 0; attempt < 50; attempt++) {
+    // Below the ephemeral ranges (Windows 49152+, Linux 32768+), where outgoing connections
+    // and Windows' reserved port blocks keep breaking up runs of free ports.
+    const start = 10000 + Math.floor(Math.random() * (20000 - count));
 
     const servers = [];
     let ok = true;

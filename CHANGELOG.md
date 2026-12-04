@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- `stop_app` could hang for 30 seconds per open DevTools connection (minutes with several pages or workers) when the app had stopped responding, because it waited for each socket to close, one at a time, before killing the app. It now kills an app it started first, and gives each socket at most 1 second, closing them in parallel. On Windows it also kills the whole process tree at once, so renderer and GPU processes are no longer left running after the main process exits.
+
 ## [1.0.5] - 2026-12-04
 
 ### Added
